@@ -1,0 +1,6 @@
+{
+  "name": "Ashwood Manor: Bio-Sector",
+  "description": "A 3D fixed-camera survival horror game and interactive Resident Evil-style tactical floorplan map set inside an interconnected gothic manor and underground bio-lab.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

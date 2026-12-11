@@ -1,0 +1,671 @@
+import * as THREE from 'three';
+
+export interface PbrTextureMaps {
+  map: THREE.CanvasTexture;
+  normalMap: THREE.DataTexture;
+  roughnessMap: THREE.DataTexture;
+}
+
+export interface ProceduralTextureSet {
+  marbleFloor: THREE.CanvasTexture;
+  marbleNormal: THREE.DataTexture;
+  marbleRough: THREE.DataTexture;
+
+  woodFloor: THREE.CanvasTexture;
+  woodNormal: THREE.DataTexture;
+  woodRough: THREE.DataTexture;
+
+  grateFloor: THREE.CanvasTexture;
+  grateNormal: THREE.DataTexture;
+  grateRough: THREE.DataTexture;
+
+  stoneFloor: THREE.CanvasTexture;
+  stoneNormal: THREE.DataTexture;
+  stoneRough: THREE.DataTexture;
+
+  gardenFloor: THREE.CanvasTexture;
+  gardenNormal: THREE.DataTexture;
+  gardenRough: THREE.DataTexture;
+
+  manorWall: THREE.CanvasTexture;
+  manorNormal: THREE.DataTexture;
+  manorRough: THREE.DataTexture;
+
+  labWall: THREE.CanvasTexture;
+  labNormal: THREE.DataTexture;
+  labRough: THREE.DataTexture;
+
+  towerWall: THREE.CanvasTexture;
+  towerNormal: THREE.DataTexture;
+  towerRough: THREE.DataTexture;
+
+  hedgeWall: THREE.CanvasTexture;
+  hedgeNormal: THREE.DataTexture;
+
+  woodHouseWall: THREE.CanvasTexture;
+  woodHouseNormal: THREE.DataTexture;
+  woodHouseRough: THREE.DataTexture;
+
+  chapelWall: THREE.CanvasTexture;
+  chapelNormal: THREE.DataTexture;
+  chapelRough: THREE.DataTexture;
+
+  contactShadow: THREE.CanvasTexture;
+  bloodPool: THREE.CanvasTexture;
+  dustParticle: THREE.CanvasTexture;
+  snowFlake: THREE.CanvasTexture;
+  paintings: THREE.CanvasTexture[];
+  dispose: () => void;
+}
+
+function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  return [canvas, ctx];
+}
+
+function hash2d(x: number, y: number): number {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+
+function configureColorTex(
+  canvas: HTMLCanvasElement,
+  repeatX: number,
+  repeatY: number,
+  anisotropy: number
+): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.anisotropy = anisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Generates linear normalMap + roughnessMap (NoColorSpace) from a grayscale height canvas.
+ * High height -> smoother/shinier or rougher depending on invertRoughness.
+ */
+function buildNormalAndRoughness(
+  heightCanvas: HTMLCanvasElement,
+  repeatX: number,
+  repeatY: number,
+  anisotropy: number,
+  strength: number,
+  minRough: number,
+  maxRough: number,
+  invertRoughness = true
+): { normalMap: THREE.DataTexture; roughnessMap: THREE.DataTexture } {
+  const w = heightCanvas.width;
+  const h = heightCanvas.height;
+  const ctx = heightCanvas.getContext('2d')!;
+  const src = ctx.getImageData(0, 0, w, h).data;
+
+  const normalData = new Uint8Array(w * h * 4);
+  const roughData = new Uint8Array(w * h * 4);
+
+  const sampleH = (x: number, y: number): number => {
+    const wx = ((x % w) + w) % w;
+    const wy = ((y % h) + h) % h;
+    return src[(wy * w + wx) * 4] / 255;
+  };
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      const hL = sampleH(x - 1, y);
+      const hR = sampleH(x + 1, y);
+      const hU = sampleH(x, y - 1);
+      const hD = sampleH(x, y + 1);
+      const hC = sampleH(x, y);
+
+      const dx = (hL - hR) * strength;
+      const dy = (hU - hD) * strength;
+      const nz = 1.0;
+      const invLen = 1 / Math.hypot(dx, dy, nz);
+
+      normalData[idx] = Math.round(((dx * invLen) * 0.5 + 0.5) * 255);
+      normalData[idx + 1] = Math.round(((dy * invLen) * 0.5 + 0.5) * 255);
+      normalData[idx + 2] = Math.round(((nz * invLen) * 0.5 + 0.5) * 255);
+      normalData[idx + 3] = 255;
+
+      const t = invertRoughness ? 1 - hC : hC;
+      const roughVal = Math.round(THREE.MathUtils.clamp(minRough + t * (maxRough - minRough), 0.05, 1) * 255);
+      roughData[idx] = roughVal;
+      roughData[idx + 1] = roughVal;
+      roughData[idx + 2] = roughVal;
+      roughData[idx + 3] = 255;
+    }
+  }
+
+  const configureData = (buf: Uint8Array): THREE.DataTexture => {
+    const tex = new THREE.DataTexture(buf, w, h, THREE.RGBAFormat);
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.anisotropy = anisotropy;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  return {
+    normalMap: configureData(normalData),
+    roughnessMap: configureData(roughData),
+  };
+}
+
+function addGrimeNoise(ctx: CanvasRenderingContext2D, w: number, h: number, count: number, alpha = 0.08) {
+  for (let i = 0; i < count; i++) {
+    const x = hash2d(i, 1.3) * w;
+    const y = hash2d(i, 7.9) * h;
+    const r = 1 + hash2d(i, 13.7) * 5;
+    ctx.fillStyle = hash2d(i, 29.1) > 0.5 ? `rgba(0,0,0,${alpha})` : `rgba(255,245,230,${alpha * 0.45})`;
+    ctx.fillRect(x, y, r, r);
+  }
+}
+
+export function createProceduralTextures(maxAnisotropy: number): ProceduralTextureSet {
+  const aniso = Math.max(1, Math.min(maxAnisotropy, 8));
+
+  // 1. Dark Aged Checkered Marble Floor + Height
+  const [mCan, mCtx] = makeCanvas(512, 512);
+  const [mhCan, mhCtx] = makeCanvas(512, 512);
+  mhCtx.fillStyle = '#d8d8d8';
+  mhCtx.fillRect(0, 0, 512, 512);
+  const tile = 128;
+  for (let y = 0; y < 4; y++) {
+    for (let x = 0; x < 4; x++) {
+      const dark = (x + y) % 2 === 0;
+      mCtx.fillStyle = dark ? '#101419' : '#58554d';
+      mCtx.fillRect(x * tile, y * tile, tile, tile);
+      // Marble veins
+      mCtx.strokeStyle = dark ? 'rgba(110, 130, 150, 0.16)' : 'rgba(20, 22, 26, 0.24)';
+      mCtx.lineWidth = 2;
+      mCtx.beginPath();
+      mCtx.moveTo(x * tile + 8, y * tile + ((x * 29 + y * 17) % 90));
+      mCtx.bezierCurveTo(
+        x * tile + 42,
+        y * tile + 34,
+        x * tile + 86,
+        y * tile + 96,
+        x * tile + 122,
+        y * tile + 116
+      );
+      mCtx.stroke();
+      // Secondary micro-crack in grout/surface
+      mhCtx.strokeStyle = '#909090';
+      mhCtx.lineWidth = 1.5;
+      mhCtx.stroke();
+
+      // Grout lines recessed in height map
+      mCtx.strokeStyle = 'rgba(4,4,6,0.78)';
+      mCtx.lineWidth = 4;
+      mCtx.strokeRect(x * tile, y * tile, tile, tile);
+      mhCtx.strokeStyle = '#262626';
+      mhCtx.lineWidth = 5;
+      mhCtx.strokeRect(x * tile, y * tile, tile, tile);
+    }
+  }
+  addGrimeNoise(mCtx, 512, 512, 650, 0.06);
+  const marbleFloor = configureColorTex(mCan, 4, 4, aniso);
+  const { normalMap: marbleNormal, roughnessMap: marbleRough } = buildNormalAndRoughness(
+    mhCan, 4, 4, aniso, 2.2, 0.54, 0.94, true
+  );
+
+  // 2. Creaking Dark Oak Plank Floor
+  const [wCan, wCtx] = makeCanvas(512, 512);
+  const [whCan, whCtx] = makeCanvas(512, 512);
+  wCtx.fillStyle = '#190f0a';
+  wCtx.fillRect(0, 0, 512, 512);
+  whCtx.fillStyle = '#c4c4c4';
+  whCtx.fillRect(0, 0, 512, 512);
+  const plankH = 64;
+  for (let row = 0; row < 8; row++) {
+    const shade = 26 + ((row * 13) % 12);
+    wCtx.fillStyle = `rgb(${shade + 12}, ${Math.floor(shade * 0.65)}, ${Math.floor(shade * 0.42)})`;
+    wCtx.fillRect(0, row * plankH + 2, 512, plankH - 4);
+    whCtx.fillStyle = `rgb(${195 + (row % 3) * 14}, ${195 + (row % 3) * 14}, ${195 + (row % 3) * 14})`;
+    whCtx.fillRect(0, row * plankH + 3, 512, plankH - 6);
+
+    for (let g = 0; g < 14; g++) {
+      const gy = row * plankH + 6 + ((g * 19 + row * 7) % (plankH - 12));
+      wCtx.fillStyle = 'rgba(6, 3, 1, 0.35)';
+      wCtx.fillRect(0, gy, 512, 1.5);
+      whCtx.fillStyle = 'rgba(130, 130, 130, 0.5)';
+      whCtx.fillRect(0, gy, 512, 1.5);
+    }
+    const jointX = ((row * 173 + 90) % 420) + 40;
+    wCtx.fillStyle = '#080402';
+    wCtx.fillRect(jointX, row * plankH, 3, plankH);
+    wCtx.fillRect(0, row * plankH, 512, 3);
+    whCtx.fillStyle = '#222222';
+    whCtx.fillRect(jointX, row * plankH, 4, plankH);
+    whCtx.fillRect(0, row * plankH, 512, 3);
+  }
+  addGrimeNoise(wCtx, 512, 512, 420, 0.07);
+  const woodFloor = configureColorTex(wCan, 4, 4, aniso);
+  const { normalMap: woodNormal, roughnessMap: woodRough } = buildNormalAndRoughness(
+    whCan, 4, 4, aniso, 2.5, 0.64, 0.96, true
+  );
+
+  // 3. Industrial Bio-Lab Grate
+  const [gCan, gCtx] = makeCanvas(256, 256);
+  const [ghCan, ghCtx] = makeCanvas(256, 256);
+  gCtx.fillStyle = '#0c1116';
+  gCtx.fillRect(0, 0, 256, 256);
+  ghCtx.fillStyle = '#202020';
+  ghCtx.fillRect(0, 0, 256, 256);
+  gCtx.strokeStyle = '#2c3945';
+  gCtx.lineWidth = 5;
+  ghCtx.strokeStyle = '#e5e5e5';
+  ghCtx.lineWidth = 5;
+  for (let i = 0; i <= 256; i += 32) {
+    gCtx.beginPath(); gCtx.moveTo(i, 0); gCtx.lineTo(i, 256); gCtx.stroke();
+    gCtx.beginPath(); gCtx.moveTo(0, i); gCtx.lineTo(256, i); gCtx.stroke();
+    ghCtx.beginPath(); ghCtx.moveTo(i, 0); ghCtx.lineTo(i, 256); ghCtx.stroke();
+    ghCtx.beginPath(); ghCtx.moveTo(0, i); ghCtx.lineTo(256, i); ghCtx.stroke();
+  }
+  gCtx.strokeStyle = 'rgba(180, 120, 30, 0.32)';
+  gCtx.lineWidth = 6;
+  gCtx.strokeRect(3, 3, 250, 250);
+  const grateFloor = configureColorTex(gCan, 5, 5, aniso);
+  const { normalMap: grateNormal, roughnessMap: grateRough } = buildNormalAndRoughness(
+    ghCan, 5, 5, aniso, 3.2, 0.48, 0.88, true
+  );
+
+  // 4. Exterior Wet Stone
+  const [sCan, sCtx] = makeCanvas(512, 512);
+  const [shCan, shCtx] = makeCanvas(512, 512);
+  sCtx.fillStyle = '#111519';
+  sCtx.fillRect(0, 0, 512, 512);
+  shCtx.fillStyle = '#2c2c2c';
+  shCtx.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < 4; y++) {
+    for (let x = 0; x < 4; x++) {
+      const v = 22 + ((x * 7 + y * 13) % 10);
+      sCtx.fillStyle = `rgb(${v}, ${v + 4}, ${v + 7})`;
+      sCtx.fillRect(x * 128 + 3, y * 128 + 3, 122, 122);
+      shCtx.fillStyle = '#c8c8c8';
+      shCtx.fillRect(x * 128 + 4, y * 128 + 4, 120, 120);
+    }
+  }
+  addGrimeNoise(sCtx, 512, 512, 700, 0.08);
+  addGrimeNoise(shCtx, 512, 512, 500, 0.14);
+  const stoneFloor = configureColorTex(sCan, 5, 5, aniso);
+  const { normalMap: stoneNormal, roughnessMap: stoneRough } = buildNormalAndRoughness(
+    shCan, 5, 5, aniso, 2.8, 0.64, 0.96, true
+  );
+
+  // 5. Snowbound Frozen Cobblestone & Packed Snowdrifts (RE8 Winter)
+  const [gfCan, gfCtx] = makeCanvas(512, 512);
+  const [gfhCan, gfhCtx] = makeCanvas(512, 512);
+  gfCtx.fillStyle = '#18222d';
+  gfCtx.fillRect(0, 0, 512, 512);
+  gfhCtx.fillStyle = '#383838';
+  gfhCtx.fillRect(0, 0, 512, 512);
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const ox = (row % 2) * 32;
+      const gx = (col * 64 + ox) % 512;
+      const gy = row * 64;
+      const frostBias = hash2d(col + 3, row + 9);
+      const base = 36 + ((row * 11 + col * 7) % 18);
+      // Dark frozen stone cobbles
+      gfCtx.fillStyle = `rgb(${base}, ${base + 7}, ${base + 16})`;
+      gfCtx.fillRect(gx + 3, gy + 3, 58, 58);
+      // Packed snow blanket across most cobbles
+      if (frostBias > 0.24) {
+        const snowAlpha = 0.52 + frostBias * 0.36;
+        gfCtx.fillStyle = `rgba(210, 224, 240, ${snowAlpha.toFixed(2)})`;
+        gfCtx.fillRect(gx + 1, gy + 1, 61, 61);
+        gfCtx.fillStyle = 'rgba(232, 242, 252, 0.45)';
+        gfCtx.beginPath();
+        gfCtx.ellipse(gx + 32, gy + 32, 24, 18, frostBias * 2, 0, Math.PI * 2);
+        gfCtx.fill();
+      } else {
+        // Icy dark puddle glint
+        gfCtx.fillStyle = 'rgba(72, 98, 124, 0.45)';
+        gfCtx.fillRect(gx + 6, gy + 6, 50, 50);
+      }
+      const hShade = frostBias > 0.24 ? 210 : 120;
+      gfhCtx.fillStyle = `rgb(${hShade}, ${hShade}, ${hShade})`;
+      gfhCtx.fillRect(gx + 3, gy + 3, 58, 58);
+    }
+  }
+  // Subtle snowdrifts & frozen slush patches
+  for (let s = 0; s < 36; s++) {
+    const sx = hash2d(s, 4.1) * 512;
+    const sy = hash2d(s, 8.7) * 512;
+    const rx = 26 + hash2d(s, 14.3) * 44;
+    const ry = 14 + hash2d(s, 21.9) * 26;
+    gfCtx.fillStyle = 'rgba(222, 234, 246, 0.34)';
+    gfCtx.beginPath();
+    gfCtx.ellipse(sx, sy, rx, ry, hash2d(s, 31.1), 0, Math.PI * 2);
+    gfCtx.fill();
+  }
+  addGrimeNoise(gfCtx, 512, 512, 480, 0.05);
+  const gardenFloor = configureColorTex(gfCan, 6, 6, aniso);
+  const { normalMap: gardenNormal, roughnessMap: gardenRough } = buildNormalAndRoughness(
+    gfhCan, 6, 6, aniso, 2.7, 0.62, 0.96, true
+  );
+
+  // 6. Blood-Aged Victorian Manor Wallpaper + Wood Wainscoting
+  const [mwCan, mwCtx] = makeCanvas(512, 512);
+  const [mwhCan, mwhCtx] = makeCanvas(512, 512);
+  mwCtx.fillStyle = '#200e11';
+  mwCtx.fillRect(0, 0, 512, 340);
+  mwhCtx.fillStyle = '#9a9a9a';
+  mwhCtx.fillRect(0, 0, 512, 340);
+
+  mwCtx.fillStyle = 'rgba(90, 26, 30, 0.42)';
+  mwhCtx.fillStyle = '#c8c8c8';
+  for (let y = 20; y < 320; y += 48) {
+    for (let x = 16; x < 512; x += 48) {
+      const px = x + ((y / 48) % 2) * 24;
+      mwCtx.beginPath(); mwCtx.arc(px, y, 10, 0, Math.PI * 2); mwCtx.fill();
+      mwhCtx.beginPath(); mwhCtx.arc(px, y, 10, 0, Math.PI * 2); mwhCtx.fill();
+    }
+  }
+  // Gold chair rail molding
+  mwCtx.fillStyle = '#473018';
+  mwCtx.fillRect(0, 332, 512, 20);
+  mwhCtx.fillStyle = '#eeeeee';
+  mwhCtx.fillRect(0, 332, 512, 20);
+  // Lower oak wainscot panels
+  mwCtx.fillStyle = '#170c07';
+  mwCtx.fillRect(0, 352, 512, 160);
+  mwhCtx.fillStyle = '#b4b4b4';
+  mwhCtx.fillRect(0, 352, 512, 160);
+  mwCtx.strokeStyle = '#070402';
+  mwCtx.lineWidth = 4;
+  mwhCtx.strokeStyle = '#363636';
+  mwhCtx.lineWidth = 6;
+  for (let x = 16; x < 512; x += 128) {
+    mwCtx.strokeRect(x, 368, 96, 124);
+    mwhCtx.strokeRect(x, 368, 96, 124);
+  }
+  addGrimeNoise(mwCtx, 512, 512, 500, 0.07);
+  const manorWall = configureColorTex(mwCan, 2, 1, aniso);
+  const { normalMap: manorNormal, roughnessMap: manorRough } = buildNormalAndRoughness(
+    mwhCan, 2, 1, aniso, 2.4, 0.68, 0.96, true
+  );
+
+  // 7. Subterranean Concrete & Bio-Hazard Tile Wall
+  const [lwCan, lwCtx] = makeCanvas(512, 512);
+  const [lwhCan, lwhCtx] = makeCanvas(512, 512);
+  lwCtx.fillStyle = '#141b21';
+  lwCtx.fillRect(0, 0, 512, 512);
+  lwhCtx.fillStyle = '#c4c4c4';
+  lwhCtx.fillRect(0, 0, 512, 512);
+  lwCtx.strokeStyle = '#090d11';
+  lwCtx.lineWidth = 3;
+  lwhCtx.strokeStyle = '#383838';
+  lwhCtx.lineWidth = 4;
+  for (let y = 0; y < 512; y += 64) {
+    lwCtx.beginPath(); lwCtx.moveTo(0, y); lwCtx.lineTo(512, y); lwCtx.stroke();
+    lwhCtx.beginPath(); lwhCtx.moveTo(0, y); lwhCtx.lineTo(512, y); lwhCtx.stroke();
+  }
+  for (let x = 0; x < 512; x += 128) {
+    lwCtx.beginPath(); lwCtx.moveTo(x, 0); lwCtx.lineTo(x, 512); lwCtx.stroke();
+    lwhCtx.beginPath(); lwhCtx.moveTo(x, 0); lwhCtx.lineTo(x, 512); lwhCtx.stroke();
+  }
+  lwCtx.fillStyle = '#5c1417';
+  lwCtx.fillRect(0, 310, 512, 14);
+  addGrimeNoise(lwCtx, 512, 512, 550, 0.08);
+  const labWall = configureColorTex(lwCan, 2, 1, aniso);
+  const { normalMap: labNormal, roughnessMap: labRough } = buildNormalAndRoughness(
+    lwhCan, 2, 1, aniso, 2.5, 0.56, 0.92, true
+  );
+
+  // 8. Bio-Research Tower Steel Bulkhead Wall
+  const [twCan, twCtx] = makeCanvas(512, 512);
+  const [twhCan, twhCtx] = makeCanvas(512, 512);
+  twCtx.fillStyle = '#141c24';
+  twCtx.fillRect(0, 0, 512, 512);
+  twhCtx.fillStyle = '#707070';
+  twhCtx.fillRect(0, 0, 512, 512);
+  for (let x = 0; x < 512; x += 128) {
+    twCtx.fillStyle = '#1c2731';
+    twCtx.fillRect(x + 6, 16, 116, 480);
+    twhCtx.fillStyle = '#d4d4d4';
+    twhCtx.fillRect(x + 6, 16, 116, 480);
+    twCtx.strokeStyle = '#090e12';
+    twCtx.lineWidth = 4;
+    twCtx.strokeRect(x + 6, 16, 116, 480);
+    twhCtx.strokeStyle = '#303030';
+    twhCtx.lineWidth = 4;
+    twhCtx.strokeRect(x + 6, 16, 116, 480);
+
+    twCtx.fillStyle = '#475569';
+    twhCtx.fillStyle = '#ffffff';
+    for (const [rx, ry] of [
+      [x + 14, 24],
+      [x + 108, 24],
+      [x + 14, 480],
+      [x + 108, 480],
+    ]) {
+      twCtx.fillRect(rx, ry, 6, 6);
+      twhCtx.fillRect(rx, ry, 6, 6);
+    }
+  }
+  twCtx.fillStyle = '#92400e';
+  twCtx.fillRect(0, 392, 512, 14);
+  twCtx.fillStyle = '#0f172a';
+  for (let x = -32; x < 544; x += 32) {
+    twCtx.beginPath();
+    twCtx.moveTo(x, 392);
+    twCtx.lineTo(x + 16, 392);
+    twCtx.lineTo(x + 6, 406);
+    twCtx.lineTo(x - 10, 406);
+    twCtx.closePath();
+    twCtx.fill();
+  }
+  addGrimeNoise(twCtx, 512, 512, 400, 0.06);
+  const towerWall = configureColorTex(twCan, 2, 1, aniso);
+  const { normalMap: towerNormal, roughnessMap: towerRough } = buildNormalAndRoughness(
+    twhCan, 2, 1, aniso, 2.8, 0.5, 0.88, true
+  );
+
+  // 9. Dark Frosted Winter Hedge Foliage Wall
+  const [hwCan, hwCtx] = makeCanvas(256, 256);
+  const [hwhCan, hwhCtx] = makeCanvas(256, 256);
+  hwCtx.fillStyle = '#0c1c14';
+  hwCtx.fillRect(0, 0, 256, 256);
+  hwhCtx.fillStyle = '#505050';
+  hwhCtx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 360; i++) {
+    const lx = (i * 53) % 256;
+    const ly = (i * 97) % 256;
+    const g = 28 + (i % 24);
+    const r = 6 + (i % 5);
+    const frost = ly < 64 && i % 2 === 0;
+    hwCtx.fillStyle = frost ? 'rgba(205, 222, 238, 0.85)' : `rgb(14, ${g}, 18)`;
+    hwCtx.beginPath(); hwCtx.arc(lx, ly, r, 0, Math.PI * 2); hwCtx.fill();
+    const hv = 110 + (i % 120);
+    hwhCtx.fillStyle = `rgb(${hv},${hv},${hv})`;
+    hwhCtx.beginPath(); hwhCtx.arc(lx, ly, r, 0, Math.PI * 2); hwhCtx.fill();
+  }
+  const hedgeWall = configureColorTex(hwCan, 2, 1, aniso);
+  const { normalMap: hedgeNormal } = buildNormalAndRoughness(hwhCan, 2, 1, aniso, 3.0, 0.85, 0.98, true);
+
+  // 9b. Weathered Timber Farmhouse Planks
+  const [wh2Can, wh2Ctx] = makeCanvas(512, 512);
+  const [wh2hCan, wh2hCtx] = makeCanvas(512, 512);
+  wh2Ctx.fillStyle = '#18100a';
+  wh2Ctx.fillRect(0, 0, 512, 512);
+  wh2hCtx.fillStyle = '#404040';
+  wh2hCtx.fillRect(0, 0, 512, 512);
+  for (let row = 0; row < 8; row++) {
+    const shade = 28 + ((row * 17) % 12);
+    wh2Ctx.fillStyle = `rgb(${shade + 11}, ${Math.floor(shade * 0.65)}, ${Math.floor(shade * 0.42)})`;
+    wh2Ctx.fillRect(0, row * 64 + 3, 512, 58);
+    wh2hCtx.fillStyle = `rgb(${180 + (row % 3) * 18}, ${180 + (row % 3) * 18}, ${180 + (row % 3) * 18})`;
+    wh2hCtx.fillRect(0, row * 64 + 4, 512, 56);
+    wh2Ctx.fillStyle = 'rgba(0,0,0,0.48)';
+    wh2Ctx.fillRect(0, row * 64, 512, 3);
+  }
+  addGrimeNoise(wh2Ctx, 512, 512, 420, 0.08);
+  const woodHouseWall = configureColorTex(wh2Can, 2, 1, aniso);
+  const { normalMap: woodHouseNormal, roughnessMap: woodHouseRough } = buildNormalAndRoughness(
+    wh2hCan, 2, 1, aniso, 2.7, 0.72, 0.96, true
+  );
+
+  // 9c. Old Gothic Chapel Ashlar Stone
+  const [chCan, chCtx] = makeCanvas(512, 512);
+  const [chhCan, chhCtx] = makeCanvas(512, 512);
+  chCtx.fillStyle = '#111216';
+  chCtx.fillRect(0, 0, 512, 512);
+  chhCtx.fillStyle = '#2a2a2a';
+  chhCtx.fillRect(0, 0, 512, 512);
+  for (let row = 0; row < 8; row++) {
+    const ox = (row % 2) * 64;
+    for (let col = 0; col < 5; col++) {
+      const x = col * 128 - ox;
+      const y = row * 64;
+      const v = 24 + ((row * 13 + col * 19) % 12);
+      chCtx.fillStyle = `rgb(${v}, ${v + 1}, ${v + 5})`;
+      chCtx.fillRect(x + 3, y + 3, 122, 58);
+      chhCtx.fillStyle = `rgb(${175 + ((row + col) % 4) * 16}, ${175 + ((row + col) % 4) * 16}, ${175 + ((row + col) % 4) * 16})`;
+      chhCtx.fillRect(x + 4, y + 4, 120, 56);
+    }
+  }
+  addGrimeNoise(chCtx, 512, 512, 620, 0.09);
+  addGrimeNoise(chhCtx, 512, 512, 450, 0.14);
+  const chapelWall = configureColorTex(chCan, 2, 1, aniso);
+  const { normalMap: chapelNormal, roughnessMap: chapelRough } = buildNormalAndRoughness(
+    chhCan, 2, 1, aniso, 3.0, 0.68, 0.96, true
+  );
+
+  // 10. Radial Contact Shadow
+  const [csCan, csCtx] = makeCanvas(128, 128);
+  const grad = csCtx.createRadialGradient(64, 64, 6, 64, 64, 60);
+  grad.addColorStop(0, 'rgba(0,0,0,0.9)');
+  grad.addColorStop(0.6, 'rgba(0,0,0,0.42)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  csCtx.fillStyle = grad;
+  csCtx.fillRect(0, 0, 128, 128);
+  const contactShadow = new THREE.CanvasTexture(csCan);
+  contactShadow.needsUpdate = true;
+
+  // 11. Organic Blood Pool Decal
+  const [bCan, bCtx] = makeCanvas(256, 256);
+  const bGrad = bCtx.createRadialGradient(128, 128, 12, 128, 128, 105);
+  bGrad.addColorStop(0, 'rgba(92, 5, 8, 0.94)');
+  bGrad.addColorStop(0.55, 'rgba(64, 4, 6, 0.8)');
+  bGrad.addColorStop(1, 'rgba(30, 0, 0, 0)');
+  bCtx.fillStyle = bGrad;
+  bCtx.beginPath();
+  bCtx.ellipse(128, 128, 92, 68, 0.4, 0, Math.PI * 2);
+  bCtx.fill();
+  bCtx.fillStyle = 'rgba(72, 5, 7, 0.74)';
+  for (let i = 0; i < 9; i++) {
+    const ang = (i * Math.PI * 2) / 9 + 0.3;
+    const dist = 62 + (i % 3) * 18;
+    bCtx.beginPath();
+    bCtx.arc(128 + Math.cos(ang) * dist, 128 + Math.sin(ang) * dist, 8 + (i % 4) * 4, 0, Math.PI * 2);
+    bCtx.fill();
+  }
+  const bloodPool = new THREE.CanvasTexture(bCan);
+  bloodPool.colorSpace = THREE.SRGBColorSpace;
+  bloodPool.needsUpdate = true;
+
+  // 12. Atmospheric Dust / Ash Particle Sprite
+  const [dCan, dCtx] = makeCanvas(64, 64);
+  const dGrad = dCtx.createRadialGradient(32, 32, 2, 32, 32, 28);
+  dGrad.addColorStop(0, 'rgba(220, 235, 255, 0.85)');
+  dGrad.addColorStop(0.4, 'rgba(180, 210, 240, 0.3)');
+  dGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  dCtx.fillStyle = dGrad;
+  dCtx.fillRect(0, 0, 64, 64);
+  const dustParticle = new THREE.CanvasTexture(dCan);
+  dustParticle.needsUpdate = true;
+
+  // 12b. Crisp Winter Snowflake Sprite
+  const [sfCan, sfCtx] = makeCanvas(64, 64);
+  const sfGrad = sfCtx.createRadialGradient(32, 32, 2, 32, 32, 26);
+  sfGrad.addColorStop(0, 'rgba(245, 250, 255, 0.98)');
+  sfGrad.addColorStop(0.45, 'rgba(215, 232, 248, 0.62)');
+  sfGrad.addColorStop(1, 'rgba(200, 220, 240, 0)');
+  sfCtx.fillStyle = sfGrad;
+  sfCtx.fillRect(0, 0, 64, 64);
+  const snowFlake = new THREE.CanvasTexture(sfCan);
+  snowFlake.colorSpace = THREE.SRGBColorSpace;
+  snowFlake.needsUpdate = true;
+
+  // 13. Dark Gothic Gallery Paintings
+  const palettes = [
+    ['#120c11', '#4f181c', '#a37b42'],
+    ['#091118', '#1a3842', '#7d9896'],
+    ['#11130d', '#333e1f', '#9a8b56'],
+    ['#140b10', '#401832', '#9d5b68'],
+  ];
+  const paintings = palettes.map((pal, idx) => {
+    const [pCan, pCtx] = makeCanvas(256, 320);
+    const bg = pCtx.createLinearGradient(0, 0, 0, 320);
+    bg.addColorStop(0, pal[0]);
+    bg.addColorStop(1, pal[1]);
+    pCtx.fillStyle = bg;
+    pCtx.fillRect(0, 0, 256, 320);
+    pCtx.fillStyle = pal[2];
+    pCtx.beginPath();
+    pCtx.arc(128, 105 + (idx % 2) * 20, 42, 0, Math.PI * 2);
+    pCtx.fill();
+    pCtx.fillStyle = '#070507';
+    pCtx.beginPath();
+    pCtx.moveTo(40, 320);
+    pCtx.quadraticCurveTo(128, 150, 216, 320);
+    pCtx.fill();
+    const tex = new THREE.CanvasTexture(pCan);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = aniso;
+    tex.needsUpdate = true;
+    return tex;
+  });
+
+  const allTex = [
+    marbleFloor, marbleNormal, marbleRough,
+    woodFloor, woodNormal, woodRough,
+    grateFloor, grateNormal, grateRough,
+    stoneFloor, stoneNormal, stoneRough,
+    gardenFloor, gardenNormal, gardenRough,
+    manorWall, manorNormal, manorRough,
+    labWall, labNormal, labRough,
+    towerWall, towerNormal, towerRough,
+    hedgeWall, hedgeNormal,
+    woodHouseWall, woodHouseNormal, woodHouseRough,
+    chapelWall, chapelNormal, chapelRough,
+    contactShadow, bloodPool, dustParticle, snowFlake,
+    ...paintings,
+  ];
+
+  return {
+    marbleFloor, marbleNormal, marbleRough,
+    woodFloor, woodNormal, woodRough,
+    grateFloor, grateNormal, grateRough,
+    stoneFloor, stoneNormal, stoneRough,
+    gardenFloor, gardenNormal, gardenRough,
+    manorWall, manorNormal, manorRough,
+    labWall, labNormal, labRough,
+    towerWall, towerNormal, towerRough,
+    hedgeWall, hedgeNormal,
+    woodHouseWall, woodHouseNormal, woodHouseRough,
+    chapelWall, chapelNormal, chapelRough,
+    contactShadow,
+    bloodPool,
+    dustParticle,
+    snowFlake,
+    paintings,
+    dispose: () => {
+      allTex.forEach((t) => t.dispose());
+    },
+  };
+}
