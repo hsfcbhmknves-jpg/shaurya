@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Coins,
   Crosshair,
   FileText,
   Flame,
@@ -13,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { ITEMS } from '../game/mapData';
-import { GameHudSnapshot, KeyId, WeaponId } from '../game/types';
+import { FirearmId, GameHudSnapshot, KeyId, WeaponId } from '../game/types';
 
 interface InventoryModalProps {
   snapshot: GameHudSnapshot;
@@ -41,49 +42,59 @@ interface WeaponMeta {
 }
 
 const WEAPON_META: Record<WeaponId, WeaponMeta> = {
-  fists: {
-    id: 'fists',
-    hotkey: '1',
-    name: 'Bare Fists',
-    category: 'Unarmed Melee',
-    damage: '14 DMG · 10 STM',
-    range: '1.85m Close',
-    description:
-      'Emergency close-quarters strike. Drains stamina with every punch; useful to stagger lone infected when ammo is depleted.',
-  },
   knife: {
     id: 'knife',
-    hotkey: '2',
+    hotkey: '1',
     name: 'S.T.A.R.S. Combat Knife',
     category: 'Tactical Blade',
     damage: '28 DMG · 13 STM',
     range: '2.25m Close',
     description:
-      'Razor-edged survival blade recovered from the West Study. Silent, reliable, and deadly against Crawlers without wasting rounds.',
+      'Razor-edged survival blade recovered from the West Study. Silent, reliable, and deadly against Crawlers without wasting scarce rounds.',
   },
   pistol: {
     id: 'pistol',
-    hotkey: '3',
+    hotkey: '2',
     name: '9mm Tactical Handgun',
     category: 'Semi-Auto Sidearm',
     damage: '22–29 DMG (×2.25 Headshot)',
     range: '26m Medium',
     description:
-      'Precision 8-round 9mm handgun. Hold [RMB / F] to steady aim for lethal critical headshots.',
+      'Precision 9mm sidearm. Hold [RMB / F] to steady aim for lethal critical headshots and upgrade firepower at Merchant carts.',
   },
   shotgun: {
     id: 'shotgun',
-    hotkey: '4',
+    hotkey: '3',
     name: '12G Pump Shotgun',
     category: 'Close-Range Heavy',
     damage: '96 DMG (6-Pellet Spread)',
     range: '16m Short-Mid',
     description:
-      'Devastating pump-action scattergun from the Watchman Armory. Ideal for halting Brutes and Boss specimens.',
+      'Devastating pump-action scattergun from the Watchman Armory. Ideal for halting Brutes and aggressive boss specimens.',
+  },
+  revolver: {
+    id: 'revolver',
+    hotkey: '4',
+    name: '.357 Magnum Revolver',
+    category: 'Heavy Hand Cannon',
+    damage: '78 DMG (×2.35 Headshot)',
+    range: '32m Medium-Long',
+    description:
+      'High-caliber six-shooter locked inside Castle 2F Royal Armory. Punches straight through heavy bone armor with extreme stopping power.',
+  },
+  sniper: {
+    id: 'sniper',
+    hotkey: '5',
+    name: 'Bolt-Action Sniper Rifle',
+    category: 'Long-Range Precision',
+    damage: '108 DMG (×2.65 Headshot)',
+    range: '64m Optical 24° Zoom',
+    description:
+      'Scoped 7.62mm bolt-action rifle stored in Castle 3F Bell Reliquary. Hold [RMB / F] to engage optical zoom for devastating headshots.',
   },
   grenade: {
     id: 'grenade',
-    hotkey: '5',
+    hotkey: '6',
     name: 'M67 Frag Grenade',
     category: 'High-Explosive Throwable',
     damage: 'Up to 170 AoE DMG',
@@ -93,7 +104,7 @@ const WEAPON_META: Record<WeaponId, WeaponMeta> = {
   },
   molotov: {
     id: 'molotov',
-    hotkey: '6',
+    hotkey: '7',
     name: 'Molotov Cocktail',
     category: 'Incendiary Throwable',
     damage: '16 DMG / 0.4s Burn Pool',
@@ -111,6 +122,13 @@ const KEY_ORDER: KeyId[] = [
   'shed_key',
   'tower_passcard',
   'power_fuse',
+  'castle_key',
+  'spire_key',
+  'castle_sigil',
+  'villa_key',
+  'rpd_badge',
+  'station_key',
+  'miranda_crest',
   'vault_keycard',
   'rooftop_key',
 ];
@@ -151,6 +169,41 @@ const KEY_META: Record<KeyId, { name: string; usage: string; location: string }>
     usage: 'Restores Tower 2F Power Grid to unlock 3F & 4F.',
     location: 'Guarded by Chapel Boss "Executioner"',
   },
+  castle_key: {
+    name: 'Castle Gate Key',
+    usage: 'Unlocks the North Overlook Iron Portcullis into Ashwood Castle.',
+    location: 'Guarded by Frozen Mill Boss "Mill Goliath"',
+  },
+  spire_key: {
+    name: 'Upper Spire Key',
+    usage: 'Unlocks Castle 3F Bell Reliquary & Sniper Alcove.',
+    location: 'Guarded by Castle B2 Boss "Duke Malakor"',
+  },
+  castle_sigil: {
+    name: 'Crimson Castle Sigil',
+    usage: 'Required alongside Miranda Crest & 4F Reactor Valve to unseal Tower 5F.',
+    location: 'Guarded by Castle 4F Boss "Countess Vera"',
+  },
+  villa_key: {
+    name: 'Crimson Villa Key',
+    usage: "Unlocks Tall Lady Seraphina's Manor Courtyard.",
+    location: 'Hidden inside Secret Chimney Basement beneath Ruined House #2',
+  },
+  rpd_badge: {
+    name: 'S.T.A.R.S. USB Badge',
+    usage: 'Unlocks the R.P.D. S.T.A.R.S. Armory & Basement Shutter.',
+    location: "Guarded by Tall Lady Seraphina in Villa B1 Wine Cellar",
+  },
+  station_key: {
+    name: 'Master Station Key',
+    usage: 'Unlocks the Raccoon Central Train Station & Fungal Sanctum.',
+    location: 'Recovered inside St. Jude Hospital 2F Surgical ICU',
+  },
+  miranda_crest: {
+    name: "Mother Miranda's Crest",
+    usage: 'Required with Castle Sigil & 4F Reactor Calibration to open Tower 5F Helipad.',
+    location: 'Guarded by Mother Miranda in the Fungal Sanctum',
+  },
   vault_keycard: {
     name: '4F Vault Keycard',
     usage: 'Unlocks the Tower 4F Bio-Reactor Control Room.',
@@ -158,7 +211,7 @@ const KEY_META: Record<KeyId, { name: string; usage: string; location: string }>
   },
   rooftop_key: {
     name: '5F Rooftop Clearance',
-    usage: 'Unseals the 5F Rooftop Helipad Airlock.',
+    usage: 'Calibrates the 5F Helipad Bio-Reactor Seal.',
     location: 'Reward from 4F Reactor Valve Calibration',
   },
 };
@@ -174,7 +227,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
   const [tab, setTab] = useState<'gear' | 'files'>('gear');
   const [selection, setSelection] = useState<Selection>({
     kind: 'weapon',
-    id: snapshot.equippedWeapon,
+    id: snapshot.equippedWeapon ?? 'knife',
   });
 
   const ownedWeaponsSet = useMemo(() => new Set(snapshot.ownedWeapons), [snapshot.ownedWeapons]);
@@ -192,9 +245,11 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
     hpPct > 60 ? 'text-emerald-400' : hpPct > 28 ? 'text-amber-400' : 'text-red-400';
 
   const getWeaponAmmoText = (id: WeaponId): string => {
-    if (id === 'fists' || id === 'knife') return 'MELEE';
+    if (id === 'knife') return 'MELEE';
     if (id === 'pistol') return `${snapshot.pistolMag} / ${snapshot.pistolReserve}`;
     if (id === 'shotgun') return `${snapshot.shotgunMag} / ${snapshot.shotgunReserve}`;
+    if (id === 'revolver') return `${snapshot.revolverMag} / ${snapshot.revolverReserve}`;
+    if (id === 'sniper') return `${snapshot.sniperMag} / ${snapshot.sniperReserve}`;
     if (id === 'grenade') return `×${snapshot.grenadesCount}`;
     return `×${snapshot.molotovsCount}`;
   };
@@ -211,10 +266,22 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
           snapshot.pistolReserve > 0) ||
           (selection.id === 'shotgun' &&
             snapshot.shotgunMag < snapshot.shotgunMaxMag &&
-            snapshot.shotgunReserve > 0));
+            snapshot.shotgunReserve > 0) ||
+          (selection.id === 'revolver' &&
+            snapshot.revolverMag < snapshot.revolverMaxMag &&
+            snapshot.revolverReserve > 0) ||
+          (selection.id === 'sniper' &&
+            snapshot.sniperMag < snapshot.sniperMaxMag &&
+            snapshot.sniperReserve > 0));
       const noAmmoThrowable =
         (selection.id === 'grenade' && snapshot.grenadesCount <= 0) ||
         (selection.id === 'molotov' && snapshot.molotovsCount <= 0);
+      const isFirearm =
+        selection.id === 'pistol' ||
+        selection.id === 'shotgun' ||
+        selection.id === 'revolver' ||
+        selection.id === 'sniper';
+      const upg = isFirearm ? snapshot.upgrades[selection.id as FirearmId] : null;
 
       return (
         <div className="flex h-full flex-col justify-between">
@@ -233,16 +300,24 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
               </div>
               <div>
                 <div className="text-[9px] text-zinc-500 uppercase">Range / Ammo</div>
-                <div className="mt-0.5 text-emerald-300">
+                <div className="mt-0.5 text-emerald-300 tabular-nums">
                   {owned ? `${meta.range} · ${getWeaponAmmoText(selection.id)}` : '---'}
                 </div>
               </div>
             </div>
 
+            {owned && upg && (
+              <div className="mt-3 grid grid-cols-3 gap-1.5 border border-zinc-800 bg-[#080c12] p-2 font-mono-tech text-[10px] text-zinc-400 tabular-nums">
+                <div>PWR: Lv.{upg.firepower}</div>
+                <div>CAP: Lv.{upg.capacity}</div>
+                <div>RLD: Lv.{upg.reload}</div>
+              </div>
+            )}
+
             <p className="mt-4 text-xs leading-relaxed text-zinc-300">
               {owned
                 ? meta.description
-                : 'Search Ashwood Manor, the Conservatory, Watchman Armory, and Bio-Research Tower to locate this weapon.'}
+                : 'Search Ashwood Manor, the Watchman Armory, Ashwood Castle, and the Bio-Research Tower to locate this weapon.'}
             </p>
           </div>
 
@@ -392,7 +467,11 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 font-mono-tech text-xs">
+          <div className="flex flex-wrap items-center gap-3 font-mono-tech text-xs tabular-nums">
+            <div className="flex items-center gap-1.5 border border-amber-500/35 bg-[#110e07] px-3 py-1 text-amber-300">
+              <Coins className="h-3.5 w-3.5 text-amber-400" />
+              <span className="font-bold">{snapshot.lei.toLocaleString()} LEI</span>
+            </div>
             <div className="border border-zinc-800 bg-[#05080b] px-3 py-1">
               <span className="text-zinc-500">VITALITY: </span>
               <span className={`font-bold ${hpColor}`}>
@@ -457,10 +536,14 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                 <div>
                   <div className="mb-2 flex items-center justify-between font-mono-tech text-[10px] tracking-[0.2em] text-zinc-400 uppercase">
                     <span>Weapons &amp; Ordnance</span>
-                    <span className="text-emerald-400">{snapshot.ownedWeapons.length} / 6 Acquired</span>
+                    <span className="text-emerald-400 tabular-nums">
+                      {snapshot.ownedWeapons.length} / 7 Acquired
+                    </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {(['fists', 'knife', 'pistol', 'shotgun', 'grenade', 'molotov'] as WeaponId[]).map((wId) => {
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                    {(
+                      ['knife', 'pistol', 'shotgun', 'revolver', 'sniper', 'grenade', 'molotov'] as WeaponId[]
+                    ).map((wId) => {
                       const meta = WEAPON_META[wId];
                       const owned = ownedWeaponsSet.has(wId);
                       const equipped = snapshot.equippedWeapon === wId;
@@ -492,9 +575,11 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                             ) : (
                               <Crosshair className="h-3.5 w-3.5 text-zinc-400" />
                             )}
-                            <span className="truncate">{owned ? meta.name.split(' ').slice(-1)[0] : 'LOCKED'}</span>
+                            <span className="truncate">
+                              {owned ? meta.name.split(' ').slice(-1)[0] : 'LOCKED'}
+                            </span>
                           </div>
-                          <div className="mt-1 font-mono-tech text-[10px] text-emerald-400">
+                          <div className="mt-1 font-mono-tech text-[10px] text-emerald-400 tabular-nums">
                             {owned ? getWeaponAmmoText(wId) : 'Not Found'}
                           </div>
                         </button>
@@ -525,7 +610,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                           <div className="font-mono-tech text-[10px] text-zinc-400">+45 HP · Combine ×2</div>
                         </div>
                       </div>
-                      <span className="font-mono-tech text-sm font-bold text-emerald-300">
+                      <span className="font-mono-tech text-sm font-bold text-emerald-300 tabular-nums">
                         ×{snapshot.herbsCount}
                       </span>
                     </button>
@@ -546,7 +631,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                           <div className="font-mono-tech text-[10px] text-zinc-400">Full Restore</div>
                         </div>
                       </div>
-                      <span className="font-mono-tech text-sm font-bold text-teal-300">
+                      <span className="font-mono-tech text-sm font-bold text-teal-300 tabular-nums">
                         ×{snapshot.spraysCount}
                       </span>
                     </button>
@@ -557,7 +642,9 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                 <div>
                   <div className="mb-2 flex items-center justify-between font-mono-tech text-[10px] tracking-[0.2em] text-zinc-400 uppercase">
                     <span>Key Items &amp; Clearance</span>
-                    <span className="text-amber-400">{snapshot.keysOwned.length} / 9 Recovered</span>
+                    <span className="text-amber-400 tabular-nums">
+                      {snapshot.keysOwned.length} / {KEY_ORDER.length} Recovered
+                    </span>
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     {KEY_ORDER.map((kId) => {
@@ -591,7 +678,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                 </div>
                 {collectedNotes.length === 0 ? (
                   <div className="border border-zinc-800 bg-[#080c11] p-6 text-center text-xs text-zinc-400">
-                    No files collected yet. Search desks and wall terminals to recover cipher clues and incident logs.
+                    No files collected yet. Search desks and tables to recover cipher clues and incident logs.
                   </div>
                 ) : (
                   <div className="space-y-2">

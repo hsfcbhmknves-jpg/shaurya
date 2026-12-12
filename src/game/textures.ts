@@ -50,6 +50,43 @@ export interface ProceduralTextureSet {
   chapelNormal: THREE.DataTexture;
   chapelRough: THREE.DataTexture;
 
+  castleWall: THREE.CanvasTexture;
+  castleNormal: THREE.DataTexture;
+  castleRough: THREE.DataTexture;
+
+  castleFloor: THREE.CanvasTexture;
+  castleFloorNormal: THREE.DataTexture;
+  castleFloorRough: THREE.DataTexture;
+
+  oakWood: THREE.CanvasTexture;
+  oakWoodNormal: THREE.DataTexture;
+  oakWoodRough: THREE.DataTexture;
+
+  asphaltFloor: THREE.CanvasTexture;
+  asphaltNormal: THREE.DataTexture;
+  asphaltRough: THREE.DataTexture;
+
+  hospitalTile: THREE.CanvasTexture;
+  hospitalNormal: THREE.DataTexture;
+  hospitalRough: THREE.DataTexture;
+
+  rpdWall: THREE.CanvasTexture;
+  rpdNormal: THREE.DataTexture;
+  rpdRough: THREE.DataTexture;
+
+  villaWall: THREE.CanvasTexture;
+  villaNormal: THREE.DataTexture;
+  villaRough: THREE.DataTexture;
+
+  stationWall: THREE.CanvasTexture;
+  stationNormal: THREE.DataTexture;
+  stationRough: THREE.DataTexture;
+
+  mossVine: THREE.CanvasTexture;
+  mossNormal: THREE.DataTexture;
+
+  waterNormal: THREE.DataTexture;
+
   contactShadow: THREE.CanvasTexture;
   bloodPool: THREE.CanvasTexture;
   dustParticle: THREE.CanvasTexture;
@@ -545,6 +582,249 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     chhCan, 2, 1, aniso, 3.0, 0.68, 0.96, true
   );
 
+  // 9b. Castle Ashlar Masonry Wall (deep Gothic cut stone with weathered mortar)
+  const [cwCan, cwCtx] = makeCanvas(512, 512);
+  const [cwhCan, cwhCtx] = makeCanvas(512, 512);
+  cwCtx.fillStyle = '#1b1d22';
+  cwCtx.fillRect(0, 0, 512, 512);
+  cwhCtx.fillStyle = '#1a1a1a';
+  cwhCtx.fillRect(0, 0, 512, 512);
+  for (let row = 0; row < 8; row++) {
+    const ox = (row % 2) * 48;
+    for (let col = 0; col < 6; col++) {
+      const x = col * 96 - ox;
+      const y = row * 64;
+      const tone = 30 + Math.floor(hash2d(col + 3, row + 7) * 18);
+      const warm = (row + col) % 3 === 0 ? 4 : 0;
+      cwCtx.fillStyle = `rgb(${tone + warm}, ${tone}, ${tone + 5})`;
+      cwCtx.fillRect(x + 2, y + 2, 92, 60);
+      cwCtx.strokeStyle = 'rgba(12, 12, 15, 0.55)';
+      cwCtx.lineWidth = 2;
+      cwCtx.strokeRect(x + 2.5, y + 2.5, 91, 59);
+      const hv = 165 + Math.floor(hash2d(col * 5, row * 3) * 55);
+      cwhCtx.fillStyle = `rgb(${hv}, ${hv}, ${hv})`;
+      cwhCtx.fillRect(x + 3, y + 3, 90, 58);
+    }
+  }
+  addGrimeNoise(cwCtx, 512, 512, 750, 0.11);
+  addGrimeNoise(cwhCtx, 512, 512, 480, 0.14);
+  const castleWall = configureColorTex(cwCan, 2, 1, aniso);
+  const { normalMap: castleNormal, roughnessMap: castleRough } = buildNormalAndRoughness(
+    cwhCan, 2, 1, aniso, 3.2, 0.68, 0.96, true
+  );
+
+  // 9c. Castle Herringbone Slate & Crimson Carpet Border Floor
+  const [cfCan, cfCtx] = makeCanvas(512, 512);
+  const [cfhCan, cfhCtx] = makeCanvas(512, 512);
+  cfCtx.fillStyle = '#151417';
+  cfCtx.fillRect(0, 0, 512, 512);
+  cfhCtx.fillStyle = '#252525';
+  cfhCtx.fillRect(0, 0, 512, 512);
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const x = col * 64;
+      const y = row * 64;
+      const checker = (row + col) % 2 === 0;
+      const base = checker ? 28 : 20;
+      const jitter = Math.floor(hash2d(col + 11, row + 17) * 8);
+      cfCtx.fillStyle = `rgb(${base + jitter + 4}, ${base + jitter}, ${base + jitter + 5})`;
+      cfCtx.fillRect(x + 2, y + 2, 60, 60);
+      const hv = (checker ? 190 : 168) + Math.floor(hash2d(col, row) * 28);
+      cfhCtx.fillStyle = `rgb(${hv}, ${hv}, ${hv})`;
+      cfhCtx.fillRect(x + 2, y + 2, 60, 60);
+    }
+  }
+  addGrimeNoise(cfCtx, 512, 512, 600, 0.08);
+  const castleFloor = configureColorTex(cfCan, 5, 5, aniso);
+  const { normalMap: castleFloorNormal, roughnessMap: castleFloorRough } = buildNormalAndRoughness(
+    cfhCan, 5, 5, aniso, 2.2, 0.56, 0.90, true
+  );
+
+  // 9d. Carved Oak Furniture Wood (rich dark walnut/oak grain for realistic tables, cupboards, thrones)
+  const [okCan, okCtx] = makeCanvas(512, 512);
+  const [okhCan, okhCtx] = makeCanvas(512, 512);
+  okCtx.fillStyle = '#3a2417';
+  okCtx.fillRect(0, 0, 512, 512);
+  okhCtx.fillStyle = '#a0a0a0';
+  okhCtx.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < 512; y += 2) {
+    const wave = Math.sin(y * 0.07) * 6 + Math.cos(y * 0.19) * 3;
+    const tone = Math.floor(42 + Math.sin(y * 0.14 + wave * 0.1) * 14 + hash2d(y, 9) * 10);
+    okCtx.fillStyle = `rgb(${tone + 18}, ${Math.floor(tone * 0.68)}, ${Math.floor(tone * 0.42)})`;
+    okCtx.fillRect(0, y, 512, 2);
+    const hv = 135 + Math.floor(Math.sin(y * 0.16) * 25 + hash2d(y, 3) * 20);
+    okhCtx.fillStyle = `rgb(${hv}, ${hv}, ${hv})`;
+    okhCtx.fillRect(0, y, 512, 2);
+  }
+  addGrimeNoise(okCtx, 512, 512, 420, 0.06);
+  const oakWood = configureColorTex(okCan, 1, 1, aniso);
+  const { normalMap: oakWoodNormal, roughnessMap: oakWoodRough } = buildNormalAndRoughness(
+    okhCan, 1, 1, aniso, 1.5, 0.52, 0.84, true
+  );
+
+  // 9e. Cracked City Asphalt with Snow & Moss Crevices
+  const [asCan, asCtx] = makeCanvas(512, 512);
+  const [ashCan, ashCtx] = makeCanvas(512, 512);
+  asCtx.fillStyle = '#181a1f';
+  asCtx.fillRect(0, 0, 512, 512);
+  ashCtx.fillStyle = '#888888';
+  ashCtx.fillRect(0, 0, 512, 512);
+  addGrimeNoise(asCtx, 512, 512, 1600, 0.14);
+  addGrimeNoise(ashCtx, 512, 512, 1400, 0.22);
+  // Cracks + moss streaks
+  for (let i = 0; i < 18; i++) {
+    const sx = hash2d(i, 4.1) * 512;
+    const sy = hash2d(i, 9.2) * 512;
+    asCtx.strokeStyle = i % 3 === 0 ? 'rgba(34, 62, 32, 0.65)' : 'rgba(6, 7, 10, 0.85)';
+    asCtx.lineWidth = i % 3 === 0 ? 3.5 : 2;
+    asCtx.beginPath();
+    asCtx.moveTo(sx, sy);
+    asCtx.lineTo(sx + (hash2d(i, 12) - 0.5) * 90, sy + (hash2d(i, 17) - 0.5) * 90);
+    asCtx.stroke();
+    ashCtx.strokeStyle = '#1d1d1d';
+    ashCtx.lineWidth = 3;
+    ashCtx.stroke();
+  }
+  const asphaltFloor = configureColorTex(asCan, 4, 4, aniso);
+  const { normalMap: asphaltNormal, roughnessMap: asphaltRough } = buildNormalAndRoughness(
+    ashCan, 4, 4, aniso, 2.4, 0.62, 0.94, true
+  );
+
+  // 9f. St. Jude Memorial Hospital Sterile Tile
+  const [htCan, htCtx] = makeCanvas(512, 512);
+  const [hthCan, hthCtx] = makeCanvas(512, 512);
+  htCtx.fillStyle = '#253132';
+  htCtx.fillRect(0, 0, 512, 512);
+  hthCtx.fillStyle = '#303030';
+  hthCtx.fillRect(0, 0, 512, 512);
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const even = (row + col) % 2 === 0;
+      htCtx.fillStyle = even ? '#596b67' : '#3a4a48';
+      htCtx.fillRect(col * 64 + 2, row * 64 + 2, 60, 60);
+      hthCtx.fillStyle = even ? '#d8d8d8' : '#c6c6c6';
+      hthCtx.fillRect(col * 64 + 3, row * 64 + 3, 58, 58);
+    }
+  }
+  addGrimeNoise(htCtx, 512, 512, 540, 0.09);
+  const hospitalTile = configureColorTex(htCan, 5, 5, aniso);
+  const { normalMap: hospitalNormal, roughnessMap: hospitalRough } = buildNormalAndRoughness(
+    hthCan, 5, 5, aniso, 1.9, 0.45, 0.85, true
+  );
+
+  // 9g. Raccoon Police Department (R.P.D.) Mahogany Paneling + Marble Trim Wall
+  const [rpdCan, rpdCtx] = makeCanvas(512, 512);
+  const [rpdhCan, rpdhCtx] = makeCanvas(512, 512);
+  rpdCtx.fillStyle = '#333b42';
+  rpdCtx.fillRect(0, 0, 512, 260);
+  rpdCtx.fillStyle = '#3a2216';
+  rpdCtx.fillRect(0, 260, 512, 252);
+  rpdhCtx.fillStyle = '#909090';
+  rpdhCtx.fillRect(0, 0, 512, 512);
+  for (let col = 0; col < 4; col++) {
+    rpdCtx.strokeStyle = '#1b0f09';
+    rpdCtx.lineWidth = 4;
+    rpdCtx.strokeRect(col * 128 + 12, 282, 104, 206);
+    rpdhCtx.strokeStyle = '#404040';
+    rpdhCtx.lineWidth = 5;
+    rpdhCtx.strokeRect(col * 128 + 12, 282, 104, 206);
+  }
+  rpdCtx.fillStyle = '#4e3926';
+  rpdCtx.fillRect(0, 252, 512, 16);
+  addGrimeNoise(rpdCtx, 512, 512, 500, 0.08);
+  const rpdWall = configureColorTex(rpdCan, 2, 1, aniso);
+  const { normalMap: rpdNormal, roughnessMap: rpdRough } = buildNormalAndRoughness(
+    rpdhCan, 2, 1, aniso, 2.2, 0.56, 0.90, true
+  );
+
+  // 9h. Tall Lady's Villa Ornamental Cream & Gold Plaster Wall
+  const [vlCan, vlCtx] = makeCanvas(512, 512);
+  const [vlhCan, vlhCtx] = makeCanvas(512, 512);
+  vlCtx.fillStyle = '#6c6356';
+  vlCtx.fillRect(0, 0, 512, 512);
+  vlhCtx.fillStyle = '#a0a0a0';
+  vlhCtx.fillRect(0, 0, 512, 512);
+  for (let col = 0; col < 4; col++) {
+    vlCtx.strokeStyle = '#8b6f3d';
+    vlCtx.lineWidth = 4;
+    vlCtx.strokeRect(col * 128 + 14, 24, 100, 320);
+    vlhCtx.strokeStyle = '#d6d6d6';
+    vlhCtx.lineWidth = 5;
+    vlhCtx.strokeRect(col * 128 + 14, 24, 100, 320);
+  }
+  vlCtx.fillStyle = '#2d2320';
+  vlCtx.fillRect(0, 380, 512, 132);
+  addGrimeNoise(vlCtx, 512, 512, 420, 0.07);
+  const villaWall = configureColorTex(vlCan, 2, 1, aniso);
+  const { normalMap: villaNormal, roughnessMap: villaRough } = buildNormalAndRoughness(
+    vlhCan, 2, 1, aniso, 2.0, 0.55, 0.88, true
+  );
+
+  // 9i. Soot-Stained Victorian Train Station Brick Wall
+  const [stCan, stCtx] = makeCanvas(512, 512);
+  const [sthCan, sthCtx] = makeCanvas(512, 512);
+  stCtx.fillStyle = '#181110';
+  stCtx.fillRect(0, 0, 512, 512);
+  sthCtx.fillStyle = '#222222';
+  sthCtx.fillRect(0, 0, 512, 512);
+  for (let row = 0; row < 16; row++) {
+    const ox = (row % 2) * 32;
+    for (let col = 0; col < 9; col++) {
+      const v = Math.floor(38 + hash2d(col * 3, row * 7) * 20);
+      stCtx.fillStyle = `rgb(${v + 18}, ${Math.floor(v * 0.72)}, ${Math.floor(v * 0.6)})`;
+      stCtx.fillRect(col * 64 - ox + 2, row * 32 + 2, 60, 28);
+      const hv = 155 + Math.floor(hash2d(col, row) * 45);
+      sthCtx.fillStyle = `rgb(${hv}, ${hv}, ${hv})`;
+      sthCtx.fillRect(col * 64 - ox + 3, row * 32 + 3, 58, 26);
+    }
+  }
+  addGrimeNoise(stCtx, 512, 512, 700, 0.12);
+  const stationWall = configureColorTex(stCan, 2, 1, aniso);
+  const { normalMap: stationNormal, roughnessMap: stationRough } = buildNormalAndRoughness(
+    sthCan, 2, 1, aniso, 2.9, 0.68, 0.96, true
+  );
+
+  // 9j. Moss, Lichen & Vine Foliage Texture
+  const [mvCan, mvCtx] = makeCanvas(256, 256);
+  const [mvhCan, mvhCtx] = makeCanvas(256, 256);
+  mvCtx.fillStyle = '#1a2f18';
+  mvCtx.fillRect(0, 0, 256, 256);
+  mvhCtx.fillStyle = '#707070';
+  mvhCtx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 620; i++) {
+    const x = hash2d(i, 2.7) * 256;
+    const y = hash2d(i, 6.4) * 256;
+    const r = 2 + hash2d(i, 11.1) * 7;
+    const g = 38 + Math.floor(hash2d(i, 19.3) * 36);
+    mvCtx.fillStyle = `rgb(${Math.floor(g * 0.55)}, ${g}, ${Math.floor(g * 0.42)})`;
+    mvCtx.beginPath();
+    mvCtx.arc(x, y, r, 0, Math.PI * 2);
+    mvCtx.fill();
+    const hv = 110 + Math.floor(hash2d(i, 23.1) * 120);
+    mvhCtx.fillStyle = `rgb(${hv},${hv},${hv})`;
+    mvhCtx.beginPath();
+    mvhCtx.arc(x, y, r, 0, Math.PI * 2);
+    mvhCtx.fill();
+  }
+  const mossVine = configureColorTex(mvCan, 2, 2, aniso);
+  const { normalMap: mossNormal } = buildNormalAndRoughness(mvhCan, 2, 2, aniso, 2.4, 0.8, 0.98, true);
+
+  // 9k. Freezing Pond Ripple Normal Map
+  const [wtCan, wtCtx] = makeCanvas(256, 256);
+  wtCtx.fillStyle = '#808080';
+  wtCtx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 2) {
+    for (let x = 0; x < 256; x += 2) {
+      const wave =
+        Math.sin(x * 0.14 + Math.cos(y * 0.1) * 1.4) * 38 +
+        Math.cos(y * 0.18 + x * 0.06) * 28;
+      const v = Math.max(0, Math.min(255, Math.round(128 + wave)));
+      wtCtx.fillStyle = `rgb(${v},${v},${v})`;
+      wtCtx.fillRect(x, y, 2, 2);
+    }
+  }
+  const { normalMap: waterNormal } = buildNormalAndRoughness(wtCan, 3, 3, aniso, 1.5, 0.1, 0.25, true);
+
   // 10. Radial Contact Shadow
   const [csCan, csCtx] = makeCanvas(128, 128);
   const grad = csCtx.createRadialGradient(64, 64, 6, 64, 64, 60);
@@ -643,6 +923,16 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     hedgeWall, hedgeNormal,
     woodHouseWall, woodHouseNormal, woodHouseRough,
     chapelWall, chapelNormal, chapelRough,
+    castleWall, castleNormal, castleRough,
+    castleFloor, castleFloorNormal, castleFloorRough,
+    oakWood, oakWoodNormal, oakWoodRough,
+    asphaltFloor, asphaltNormal, asphaltRough,
+    hospitalTile, hospitalNormal, hospitalRough,
+    rpdWall, rpdNormal, rpdRough,
+    villaWall, villaNormal, villaRough,
+    stationWall, stationNormal, stationRough,
+    mossVine, mossNormal,
+    waterNormal,
     contactShadow, bloodPool, dustParticle, snowFlake,
     ...paintings,
   ];
@@ -659,6 +949,16 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     hedgeWall, hedgeNormal,
     woodHouseWall, woodHouseNormal, woodHouseRough,
     chapelWall, chapelNormal, chapelRough,
+    castleWall, castleNormal, castleRough,
+    castleFloor, castleFloorNormal, castleFloorRough,
+    oakWood, oakWoodNormal, oakWoodRough,
+    asphaltFloor, asphaltNormal, asphaltRough,
+    hospitalTile, hospitalNormal, hospitalRough,
+    rpdWall, rpdNormal, rpdRough,
+    villaWall, villaNormal, villaRough,
+    stationWall, stationNormal, stationRough,
+    mossVine, mossNormal,
+    waterNormal,
     contactShadow,
     bloodPool,
     dustParticle,

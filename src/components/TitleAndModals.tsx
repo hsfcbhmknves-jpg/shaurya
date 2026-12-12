@@ -1,17 +1,35 @@
 import React from 'react';
-import { FileText, Map as MapIcon, Package, Play, RotateCcw, ShieldAlert, Trophy } from 'lucide-react';
+import {
+  FileText,
+  History,
+  Map as MapIcon,
+  Package,
+  Play,
+  RotateCcw,
+  Settings,
+  ShieldAlert,
+  Trophy,
+} from 'lucide-react';
 import { ROOMS } from '../game/mapData';
 import { GameHudSnapshot } from '../game/types';
 
 interface TitleScreenProps {
+  hasAutoSave: boolean;
   onStart: () => void;
+  onContinueAutoSave: () => void;
+  onOpenSettings: () => void;
 }
 
-export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart }) => {
+export const TitleScreen: React.FC<TitleScreenProps> = ({
+  hasAutoSave,
+  onStart,
+  onContinueAutoSave,
+  onOpenSettings,
+}) => {
   return (
     <div className="fixed inset-0 z-30 flex flex-col justify-between bg-gradient-to-r from-[#04070a]/94 via-[#04070a]/62 to-transparent p-8 md:p-14">
       <div className="font-mono-tech text-xs tracking-[0.28em] text-red-500/90 uppercase">
-        Operation Winter Shroud · 34-Sector Campaign · Dec 1998
+        Operation Winter Shroud · {ROOMS.length}-Sector Campaign · Dec 1998
       </div>
 
       <div className="max-w-xl">
@@ -28,7 +46,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart }) => {
             <path d="M24 9v8M24 31v8M11 16.5l7 4M30 27.5l7 4M37 16.5l-7 4M18 27.5l-7 4" />
           </svg>
           <span className="font-mono-tech text-xs tracking-[0.25em] text-zinc-400 uppercase">
-            First-Person Survival Horror
+            First &amp; Third-Person Survival Horror
           </span>
         </div>
 
@@ -36,23 +54,43 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStart }) => {
           Ashwood <span className="text-red-500">Manor</span>
         </h1>
         <p className="mt-4 max-w-md text-sm leading-relaxed text-zinc-300">
-          December 1998. After a winter convoy ambush, Ethan Reed wakes unarmed inside snowbound Ashwood Valley to rescue his kidnapped daughter Maya. Scavenge 7 interconnected buildings—from the Manor and B1 Morgue to the snowy Village Square, Frozen Mill, Chapel, and 5F Bio-Tower—against 3 bio-weapon bosses.
+          December 1998. After a winter convoy ambush, Ethan Reed wakes unarmed inside snowbound Ashwood Valley to rescue Maya. Explore the Manor, Frozen Pond, Ruined Village &amp; Secret Chimney, Tall Lady Seraphina&apos;s Villa, 6-floor Ashwood Castle, R.P.D. Precinct, St. Jude Hospital, Central Train Station, and Mother Miranda&apos;s Fungal Sanctum before scaling the 5F Bio-Tower.
         </p>
 
-        <div className="mt-8 flex flex-wrap items-center gap-4">
+        <div className="mt-8 flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={onStart}
-            className="flex cursor-pointer items-center gap-2.5 border border-red-500 bg-red-600 px-7 py-3.5 font-mono-tech text-sm font-bold tracking-[0.18em] text-white uppercase shadow-lg transition-colors hover:bg-red-500"
+            className="flex cursor-pointer items-center gap-2.5 border border-red-500 bg-red-600 px-6 py-3.5 font-mono-tech text-sm font-bold tracking-[0.18em] text-white uppercase shadow-lg transition-colors hover:bg-red-500"
           >
             <Play className="h-4 w-4 fill-current" />
-            Enter Manor
+            New Campaign
+          </button>
+
+          {hasAutoSave && (
+            <button
+              type="button"
+              onClick={onContinueAutoSave}
+              className="flex cursor-pointer items-center gap-2 border border-emerald-500/70 bg-emerald-950/70 px-5 py-3.5 font-mono-tech text-xs font-bold tracking-widest text-emerald-200 uppercase hover:bg-emerald-900/70"
+            >
+              <History className="h-4 w-4" />
+              Continue Checkpoint
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="flex cursor-pointer items-center gap-2 border border-zinc-600 bg-zinc-900/90 px-5 py-3.5 font-mono-tech text-xs font-bold tracking-widest text-zinc-200 uppercase hover:border-amber-400 hover:text-white"
+          >
+            <Settings className="h-4 w-4" />
+            Settings &amp; Saves
           </button>
         </div>
       </div>
 
       <div className="font-mono-tech text-xs tracking-wider text-zinc-400">
-        WASD Move · Shift Sprint · 1-6 / Wheel Weapons · LMB Attack · RMB / F Aim · E Interact · I Inventory · M Map · Esc Pause
+        WASD Move · Shift Sprint · 1-7 Weapons · LMB Shoot · RMB/F Aim · E Interact · V 1P/3P View · I Inventory · M Map · Esc Pause
       </div>
     </div>
   );
@@ -93,6 +131,8 @@ interface PauseOrEndModalProps {
   snapshot: GameHudSnapshot;
   onResume: () => void;
   onRestart: () => void;
+  onContinueAutoSave: () => void;
+  onOpenSettings: () => void;
   onOpenMap: () => void;
   onOpenInventory: () => void;
 }
@@ -101,6 +141,8 @@ export const PauseOrEndModal: React.FC<PauseOrEndModalProps> = ({
   snapshot,
   onResume,
   onRestart,
+  onContinueAutoSave,
+  onOpenSettings,
   onOpenMap,
   onOpenInventory,
 }) => {
@@ -129,9 +171,9 @@ export const PauseOrEndModal: React.FC<PauseOrEndModalProps> = ({
 
         <p className="mt-2 text-xs leading-relaxed text-zinc-400">
           {isVictory
-            ? 'You fought through Ashwood Manor, the snowbound Village Convoy, and all five floors of the Bio-Tower to defeat Apex Tyrant T-04 and evacuate with Maya!'
+            ? 'You survived Ashwood Manor, Tall Lady Seraphina, R.P.D. Precinct, St. Jude Hospital, Mother Miranda, and defeated Apex Tyrant T-04 to evacuate with Maya!'
             : isGameOver
-              ? 'Vital signs flatlined in the Ashwood blizzard. Conserve scarce rounds with aimed headshots and combine herbs to survive.'
+              ? 'Vital signs flatlined in the Ashwood blizzard. Resume from your last checkpoint or adjust strategy with the Merchant.'
               : `${snapshot.missionTitle}: ${snapshot.objectiveText}`}
         </p>
 
@@ -155,6 +197,17 @@ export const PauseOrEndModal: React.FC<PauseOrEndModalProps> = ({
         </div>
 
         <div className="mt-6 flex flex-col gap-2.5">
+          {isGameOver && snapshot.hasAutoSave && (
+            <button
+              type="button"
+              onClick={onContinueAutoSave}
+              className="flex cursor-pointer items-center justify-center gap-2 border border-emerald-500 bg-emerald-600/90 py-2.5 font-mono-tech text-xs font-bold tracking-widest text-white uppercase hover:bg-emerald-500"
+            >
+              <History className="h-3.5 w-3.5" />
+              Continue From Last Auto-Save
+            </button>
+          )}
+
           {snapshot.phase === 'paused' && (
             <>
               <button
@@ -186,11 +239,20 @@ export const PauseOrEndModal: React.FC<PauseOrEndModalProps> = ({
 
           <button
             type="button"
+            onClick={onOpenSettings}
+            className="flex cursor-pointer items-center justify-center gap-2 border border-zinc-600 bg-zinc-900 py-2.5 font-mono-tech text-xs font-semibold tracking-widest text-zinc-200 uppercase hover:border-amber-400"
+          >
+            <Settings className="h-3.5 w-3.5" />
+            Settings &amp; Save Slots
+          </button>
+
+          <button
+            type="button"
             onClick={onRestart}
             className="flex cursor-pointer items-center justify-center gap-2 border border-zinc-700 bg-zinc-900/90 py-2.5 font-mono-tech text-xs font-semibold tracking-widest text-zinc-200 uppercase hover:border-red-500 hover:text-white"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            {isVictory || isGameOver ? 'Play Again' : 'Restart Run'}
+            {isVictory || isGameOver ? 'Restart From Beginning' : 'Restart Run'}
           </button>
         </div>
       </div>

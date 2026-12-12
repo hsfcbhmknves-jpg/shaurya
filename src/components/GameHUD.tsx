@@ -1,27 +1,29 @@
 import React, { useMemo } from 'react';
 import {
-  Crosshair,
-  Flame,
+  Coins,
+  Eye,
   HeartPulse,
   KeyRound,
   Map as MapIcon,
   Package,
   Pause,
+  Settings,
   Skull,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { DOORS, ITEMS, ROOMS, ROOM_MAP } from '../game/mapData';
-import { GameHudSnapshot, KeyId, WeaponId } from '../game/types';
+import { GameHudSnapshot, KeyId } from '../game/types';
 
 interface GameHUDProps {
   snapshot: GameHudSnapshot;
   onOpenMap: () => void;
   onOpenInventory: () => void;
+  onOpenSettings: () => void;
+  onToggleView: () => void;
   onTogglePause: () => void;
   onToggleMute: () => void;
   onUseHeal: (kind: 'herb' | 'spray') => void;
-  onEquipWeapon: (weapon: WeaponId) => void;
 }
 
 const KEY_SHORT: Record<KeyId, string> = {
@@ -32,27 +34,26 @@ const KEY_SHORT: Record<KeyId, string> = {
   shed_key: 'SHED KEY',
   tower_passcard: 'TOWER CARD',
   power_fuse: 'POWER FUSE',
+  castle_key: 'CASTLE KEY',
+  spire_key: 'SPIRE KEY',
+  castle_sigil: 'SIGIL',
+  villa_key: 'VILLA KEY',
+  rpd_badge: 'S.T.A.R.S. BADGE',
+  station_key: 'STATION KEY',
+  miranda_crest: 'MIRANDA CREST',
   vault_keycard: 'VAULT CARD',
   rooftop_key: 'ROOFTOP',
 };
-
-const WEAPON_SLOTS: Array<{ id: WeaponId; key: string; label: string }> = [
-  { id: 'fists', key: '1', label: 'FISTS' },
-  { id: 'knife', key: '2', label: 'KNIFE' },
-  { id: 'pistol', key: '3', label: '9MM' },
-  { id: 'shotgun', key: '4', label: '12G' },
-  { id: 'grenade', key: '5', label: 'FRAG' },
-  { id: 'molotov', key: '6', label: 'MOLOTOV' },
-];
 
 export const GameHUD: React.FC<GameHUDProps> = ({
   snapshot,
   onOpenMap,
   onOpenInventory,
+  onOpenSettings,
+  onToggleView,
   onTogglePause,
   onToggleMute,
   onUseHeal,
-  onEquipWeapon,
 }) => {
   const hpPct = Math.max(0, Math.min(100, (snapshot.hp / snapshot.maxHp) * 100));
   const stamPct = Math.max(0, Math.min(100, (snapshot.stamina / snapshot.maxStamina) * 100));
@@ -64,15 +65,29 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         : { label: 'DANGER', color: '#ef4444', border: 'border-red-500/60', text: 'text-red-400' };
 
   const currentRoom = ROOM_MAP[snapshot.currentRoomId];
-  const ownedWeaponSet = useMemo(() => new Set(snapshot.ownedWeapons), [snapshot.ownedWeapons]);
+  const isSniperScoped = snapshot.aiming && snapshot.equippedWeapon === 'sniper';
 
   const miniMapRooms = useMemo(() => {
     const visitedSet = new Set(snapshot.visitedRooms);
     const collectedSet = new Set(snapshot.collectedItems);
     return ROOMS.map((room) => {
+      const isTowerFloor =
+        snapshot.currentFloor === '1F' ||
+        snapshot.currentFloor === '2F' ||
+        snapshot.currentFloor === '3F' ||
+        snapshot.currentFloor === '4F' ||
+        snapshot.currentFloor === '5F';
+      const isCastleFloor =
+        snapshot.currentFloor === 'B2' ||
+        snapshot.currentFloor === 'B1' ||
+        snapshot.currentFloor === '1F' ||
+        snapshot.currentFloor === '2F' ||
+        snapshot.currentFloor === '3F' ||
+        snapshot.currentFloor === '4F';
       const showFloor =
         room.floor === snapshot.currentFloor ||
-        (room.id === 'tower_stairwell' && snapshot.currentFloor !== 'B1');
+        (room.id === 'tower_stairwell' && isTowerFloor) ||
+        (room.id === 'castle_stairwell' && isCastleFloor);
       if (!showFloor || !visitedSet.has(room.id)) return null;
       let rem = 0;
       for (const it of ITEMS) {
@@ -120,55 +135,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   const mmZ = snapshot.playerZ - mmSpan / 2;
   const playerDeg = (-snapshot.playerYaw * 180) / Math.PI + 180;
 
-  const renderWeaponReadout = () => {
-    const w = snapshot.equippedWeapon;
-    if (w === 'fists' || w === 'knife') {
-      return (
-        <>
-          <div className="font-mono-tech text-[10px] tracking-widest text-zinc-400 uppercase">
-            {w === 'knife' ? 'COMBAT KNIFE · MELEE' : 'UNARMED · FISTS'}
-          </div>
-          <div className="font-mono-tech text-sm font-bold tracking-wider text-emerald-300">
-            {w === 'knife' ? 'SLASH [LMB]' : 'PUNCH [LMB]'}
-          </div>
-        </>
-      );
-    }
-    if (w === 'pistol' || w === 'shotgun') {
-      const mag = w === 'pistol' ? snapshot.pistolMag : snapshot.shotgunMag;
-      const res = w === 'pistol' ? snapshot.pistolReserve : snapshot.shotgunReserve;
-      return (
-        <>
-          <div className="font-mono-tech text-[10px] tracking-widest text-zinc-400 uppercase">
-            {snapshot.reloading
-              ? 'RELOADING...'
-              : w === 'shotgun'
-                ? '12G PUMP · [R] RELOAD'
-                : '9MM TACTICAL · [R] RELOAD'}
-          </div>
-          <div className="font-mono-tech text-lg font-bold tracking-wider text-zinc-100 tabular-nums">
-            <span className={mag === 0 ? 'text-red-400' : 'text-white'}>
-              {String(mag).padStart(2, '0')}
-            </span>
-            <span className="mx-1 text-zinc-600">/</span>
-            <span className="text-sm text-zinc-400">{String(res).padStart(2, '0')}</span>
-          </div>
-        </>
-      );
-    }
-    const count = w === 'grenade' ? snapshot.grenadesCount : snapshot.molotovsCount;
-    return (
-      <>
-        <div className="font-mono-tech text-[10px] tracking-widest text-amber-400 uppercase">
-          {w === 'grenade' ? 'M67 FRAG · [LMB] THROW' : 'MOLOTOV · [LMB] THROW'}
-        </div>
-        <div className="font-mono-tech text-lg font-bold tracking-wider text-white tabular-nums">
-          ×{count}
-        </div>
-      </>
-    );
-  };
-
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-4 md:p-5">
       <div
@@ -186,39 +152,79 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         />
       )}
 
-      {/* First-Person Center Tactical Reticle */}
-      <div className="pointer-events-none fixed inset-0 flex items-center justify-center">
-        <div className={`relative ${snapshot.aiming ? 'scale-75' : 'scale-100'}`}>
-          <div
-            className={`h-1 w-1 rounded-full ${
-              snapshot.hitConfirm ? 'bg-red-400' : 'bg-emerald-300/90'
-            }`}
-          />
-          <div
-            className={`absolute top-1/2 -left-3 h-[1.5px] w-2 -translate-y-1/2 ${
-              snapshot.hitConfirm ? 'bg-red-400' : 'bg-zinc-200/75'
-            }`}
-          />
-          <div
-            className={`absolute top-1/2 -right-3 h-[1.5px] w-2 -translate-y-1/2 ${
-              snapshot.hitConfirm ? 'bg-red-400' : 'bg-zinc-200/75'
-            }`}
-          />
-          <div
-            className={`absolute -top-3 left-1/2 h-2 w-[1.5px] -translate-x-1/2 ${
-              snapshot.hitConfirm ? 'bg-red-400' : 'bg-zinc-200/75'
-            }`}
-          />
-          <div
-            className={`absolute -bottom-3 left-1/2 h-2 w-[1.5px] -translate-x-1/2 ${
-              snapshot.hitConfirm ? 'bg-red-400' : 'bg-zinc-200/75'
-            }`}
-          />
+      {/* Optical Sniper Scope Overlay when Scoped */}
+      {isSniperScoped ? (
+        <div
+          className="pointer-events-none fixed inset-0 flex items-center justify-center"
+          style={{
+            background:
+              'radial-gradient(circle at center, transparent 27%, rgba(3, 5, 8, 0.94) 31%, rgba(2, 3, 5, 0.99) 100%)',
+          }}
+        >
+          <svg viewBox="0 0 200 200" className="h-[58vmin] w-[58vmin]">
+            <circle
+              cx="100"
+              cy="100"
+              r="95"
+              fill="none"
+              stroke="rgba(16, 185, 129, 0.45)"
+              strokeWidth="1.2"
+            />
+            <line x1="6" y1="100" x2="88" y2="100" stroke="rgba(226, 232, 240, 0.85)" strokeWidth="0.7" />
+            <line x1="112" y1="100" x2="194" y2="100" stroke="rgba(226, 232, 240, 0.85)" strokeWidth="0.7" />
+            <line x1="100" y1="6" x2="100" y2="88" stroke="rgba(226, 232, 240, 0.85)" strokeWidth="0.7" />
+            <line x1="100" y1="112" x2="100" y2="194" stroke="rgba(226, 232, 240, 0.85)" strokeWidth="0.7" />
+            <line x1="88" y1="100" x2="112" y2="100" stroke="rgba(239, 68, 68, 0.65)" strokeWidth="0.55" />
+            <line x1="100" y1="88" x2="100" y2="112" stroke="rgba(239, 68, 68, 0.65)" strokeWidth="0.55" />
+            {[74, 82, 118, 126].map((p) => (
+              <React.Fragment key={p}>
+                <circle cx={p} cy="100" r="1.1" fill="rgba(226, 232, 240, 0.85)" />
+                <circle cx="100" cy={p} r="1.1" fill="rgba(226, 232, 240, 0.85)" />
+              </React.Fragment>
+            ))}
+            <circle
+              cx="100"
+              cy="100"
+              r="1.7"
+              fill={snapshot.hitConfirm ? '#ef4444' : '#34d399'}
+            />
+          </svg>
         </div>
-      </div>
+      ) : (
+        /* Standard First-Person Center Tactical Reticle */
+        <div className="pointer-events-none fixed inset-0 flex items-center justify-center">
+          <div className={`relative ${snapshot.aiming ? 'scale-75' : 'scale-100'}`}>
+            <div
+              className={`h-1 w-1 rounded-full ${
+                snapshot.hitConfirm ? 'bg-red-400' : 'bg-emerald-300/90'
+              }`}
+            />
+            <div
+              className={`absolute top-1/2 -left-3 h-[1.5px] w-2 -translate-y-1/2 ${
+                snapshot.hitConfirm ? 'bg-red-400' : 'bg-zinc-200/75'
+              }`}
+            />
+            <div
+              className={`absolute top-1/2 -right-3 h-[1.5px] w-2 -translate-y-1/2 ${
+                snapshot.hitConfirm ? 'bg-red-400' : 'bg-zinc-200/75'
+              }`}
+            />
+            <div
+              className={`absolute -top-3 left-1/2 h-2 w-[1.5px] -translate-x-1/2 ${
+                snapshot.hitConfirm ? 'bg-red-400' : 'bg-zinc-200/75'
+              }`}
+            />
+            <div
+              className={`absolute -bottom-3 left-1/2 h-2 w-[1.5px] -translate-x-1/2 ${
+                snapshot.hitConfirm ? 'bg-red-400' : 'bg-zinc-200/75'
+              }`}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Top Row */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="relative z-10 flex items-start justify-between gap-4">
         <div className="flex max-w-xs flex-col gap-2">
           {/* Vitality + Stamina Card */}
           <div className={`border ${statusInfo.border} bg-[#070b0f]/92 px-3.5 py-2 shadow-lg`}>
@@ -266,15 +272,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             </div>
             <div className="text-xs font-semibold tracking-wide text-zinc-100">{currentRoom.name}</div>
           </div>
-
-          <div className="border border-amber-500/30 bg-[#080b0f]/88 px-3 py-1.5">
-            <div className="font-mono-tech text-[9px] tracking-[0.18em] text-amber-400 uppercase">
-              {snapshot.missionTitle}
-            </div>
-            <div className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-300">
-              {snapshot.objectiveText}
-            </div>
-          </div>
         </div>
 
         {/* Top-Center Active Boss Bar */}
@@ -298,9 +295,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           </div>
         )}
 
-        {/* Top-Right Mini-Radar & Controls */}
+        {/* Top-Right Lei Balance, Controls & Mini-Radar */}
         <div className="pointer-events-auto flex flex-col items-end gap-2">
           <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 border border-amber-500/45 bg-[#121008]/95 px-2.5 py-1.5 font-mono-tech text-[11px] font-bold text-amber-300 tabular-nums">
+              <Coins className="h-3.5 w-3.5 text-amber-400" />
+              {snapshot.lei.toLocaleString()} LEI
+            </div>
             <button
               type="button"
               onClick={onOpenInventory}
@@ -318,6 +319,23 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             >
               <MapIcon className="h-3.5 w-3.5" />
               MAP [M]
+            </button>
+            <button
+              type="button"
+              onClick={onToggleView}
+              className="flex cursor-pointer items-center gap-1 border border-zinc-700 bg-[#080d12]/95 px-2 py-1.5 font-mono-tech text-[11px] font-semibold text-sky-300 hover:border-sky-400 hover:text-white"
+              title="Toggle First-Person / Third-Person View (V)"
+            >
+              <Eye className="h-3.5 w-3.5" />
+              {snapshot.settings.perspective === 'third_person' ? '3P' : '1P'}
+            </button>
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center border border-zinc-700 bg-[#080d12]/95 text-zinc-300 hover:border-amber-400 hover:text-white"
+              title="Settings, Key Bindings & Save Slots"
+            >
+              <Settings className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
@@ -358,7 +376,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       </div>
 
       {/* Center Toast / Contextual Interaction Prompt */}
-      <div className="flex flex-col items-center gap-2">
+      <div className="relative z-10 flex flex-col items-center gap-2">
         {snapshot.toastText && (
           <div className="border border-emerald-500/40 bg-[#070c10]/94 px-4 py-1.5 font-mono-tech text-xs tracking-wide text-emerald-200 shadow-lg">
             {snapshot.toastText}
@@ -371,8 +389,8 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         )}
       </div>
 
-      {/* Bottom Row: Keys, Healing, 6-Slot Arsenal Hotbar, Active Weapon Readout */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      {/* Bottom Row: Keys & Quick Medical Buttons (Weapon HUD moved to Tactical Blueprint [M]) */}
+      <div className="relative z-10 flex flex-wrap items-end justify-between gap-3">
         <div className="pointer-events-auto flex max-w-md flex-wrap items-center gap-1.5">
           {snapshot.keysOwned.map((k) => (
             <div
@@ -409,54 +427,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               SPRAY ×{snapshot.spraysCount} [H]
             </button>
           )}
-        </div>
-
-        {/* 6-Slot Arsenal Hotbar */}
-        <div className="pointer-events-auto flex items-center gap-1 border border-zinc-800 bg-[#070b0f]/94 p-1 shadow-lg">
-          {WEAPON_SLOTS.map((slot) => {
-            const owned = ownedWeaponSet.has(slot.id);
-            const active = snapshot.equippedWeapon === slot.id;
-            const qty =
-              slot.id === 'pistol'
-                ? snapshot.pistolMag + snapshot.pistolReserve
-                : slot.id === 'shotgun'
-                  ? snapshot.shotgunMag + snapshot.shotgunReserve
-                  : slot.id === 'grenade'
-                    ? snapshot.grenadesCount
-                    : slot.id === 'molotov'
-                      ? snapshot.molotovsCount
-                      : null;
-            const disabled = !owned || (qty !== null && (slot.id === 'grenade' || slot.id === 'molotov') && qty <= 0);
-            return (
-              <button
-                key={slot.id}
-                type="button"
-                disabled={disabled}
-                onClick={() => onEquipWeapon(slot.id)}
-                className={`flex min-w-[54px] cursor-pointer flex-col items-center border px-2 py-1 font-mono-tech transition-colors ${
-                  active
-                    ? 'border-amber-400 bg-amber-950/50 text-amber-200'
-                    : owned && !disabled
-                      ? 'border-zinc-700 bg-zinc-900/80 text-zinc-300 hover:border-zinc-500'
-                      : 'cursor-default border-zinc-900 bg-zinc-950/70 text-zinc-700'
-                }`}
-              >
-                <span className="text-[9px] text-zinc-500">[{slot.key}]</span>
-                <span className="text-[10px] font-bold">{owned ? slot.label : '---'}</span>
-                {owned && qty !== null && <span className="text-[9px] text-emerald-400">×{qty}</span>}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Active Weapon Readout */}
-        <div className="flex items-center gap-3 border border-zinc-700/80 bg-[#070b0f]/94 px-4 py-2 shadow-lg">
-          {snapshot.equippedWeapon === 'molotov' ? (
-            <Flame className="h-4 w-4 text-orange-400" />
-          ) : (
-            <Crosshair className={`h-4 w-4 ${snapshot.aiming ? 'text-red-400' : 'text-zinc-400'}`} />
-          )}
-          <div>{renderWeaponReadout()}</div>
         </div>
       </div>
     </div>
