@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   FileText,
+  Gift,
   History,
   Map as MapIcon,
   Package,
@@ -9,9 +10,10 @@ import {
   Settings,
   ShieldAlert,
   Trophy,
+  Users,
 } from 'lucide-react';
 import { ROOMS } from '../game/mapData';
-import { GameHudSnapshot } from '../game/types';
+import { GameHudSnapshot, SurvivorActiveInfo } from '../game/types';
 
 interface TitleScreenProps {
   hasAutoSave: boolean;
@@ -121,6 +123,63 @@ export const NoteModal: React.FC<NoteModalProps> = ({ note, onClose }) => (
           className="cursor-pointer border border-amber-500/60 bg-amber-950/50 px-5 py-2 font-mono-tech text-xs font-semibold tracking-wider text-amber-200 hover:bg-amber-900/60"
         >
           CLOSE FILE [E / ESC]
+        </button>
+      </div>
+    </div>
+  </div>
+);
+
+interface SurvivorDialogModalProps {
+  survivor: SurvivorActiveInfo;
+  onClose: () => void;
+}
+
+export const SurvivorDialogModal: React.FC<SurvivorDialogModalProps> = ({
+  survivor,
+  onClose,
+}) => (
+  <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/84 p-4">
+    <div className="w-full max-w-lg border border-emerald-500/45 bg-[#080d12] p-6 shadow-2xl">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2 font-mono-tech text-xs tracking-[0.2em] text-emerald-400 uppercase">
+          <Users className="h-4 w-4" />
+          Survivor Encounter · {survivor.role}
+        </div>
+      </div>
+
+      <h2 className="mt-2 text-xl font-bold tracking-wide text-white">{survivor.name}</h2>
+
+      <div className="mt-4 space-y-2.5 border-t border-zinc-800 pt-4 text-sm leading-relaxed text-zinc-200">
+        {survivor.lines.map((line, i) => (
+          <p key={i} className="border-l-2 border-emerald-500/40 pl-3">
+            “{line}”
+          </p>
+        ))}
+      </div>
+
+      {survivor.rewardGrantedNow ? (
+        <div className="mt-4 flex items-center gap-2.5 border border-amber-500/50 bg-amber-950/35 px-3.5 py-2.5 font-mono-tech text-xs text-amber-200">
+          <Gift className="h-4 w-4 shrink-0 text-amber-400" />
+          <div>
+            <div className="text-[10px] tracking-widest text-amber-400 uppercase">
+              Supplies Handed Over
+            </div>
+            <div className="font-bold">{survivor.rewardLabel}</div>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-4 border border-zinc-800 bg-zinc-950/80 px-3.5 py-2.5 text-xs text-zinc-400">
+          “{survivor.postGiftLine}”
+        </div>
+      )}
+
+      <div className="mt-6 flex justify-end">
+        <button
+          type="button"
+          onClick={onClose}
+          className="cursor-pointer border border-emerald-500/60 bg-emerald-950/60 px-5 py-2 font-mono-tech text-xs font-bold tracking-wider text-emerald-200 uppercase hover:bg-emerald-900/60"
+        >
+          Continue [E / ESC]
         </button>
       </div>
     </div>

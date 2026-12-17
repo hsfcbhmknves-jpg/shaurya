@@ -2,27 +2,37 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  CheckCircle2,
+  Circle,
   Coins,
   Crosshair,
   Focus,
   Layers,
+  ListChecks,
   Lock,
+  MapPin,
   Maximize2,
+  Navigation,
   Puzzle,
   Search,
   ShieldCheck,
+  Target,
+  Trash2,
   Unlock,
+  Users,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { DOORS, ITEMS, MERCHANTS, PUZZLES, ROOMS, ROOM_MAP } from '../game/mapData';
-import { FloorId, GameHudSnapshot, KeyId, RoomDef, RoomId, WeaponId } from '../game/types';
+import { DOORS, ITEMS, MERCHANTS, PUZZLES, ROOMS, ROOM_MAP, SURVIVORS } from '../game/mapData';
+import { computeRouteToWaypoint, getCampaignProgress } from '../game/navigation';
+import { FloorId, GameHudSnapshot, KeyId, MapWaypoint, RoomDef, RoomId, WeaponId } from '../game/types';
 
 interface TacticalMapModalProps {
   snapshot: GameHudSnapshot;
   onClose: () => void;
   onEquipWeapon?: (weapon: WeaponId) => void;
+  onSetWaypoint?: (wp: MapWaypoint | null) => void;
 }
 
 const WEAPON_SLOTS: Array<{ id: WeaponId; key: string; label: string }> = [
@@ -52,22 +62,47 @@ const KEY_LABELS: Record<KeyId, string> = {
   miranda_crest: 'Miranda Crest',
   vault_keycard: 'Vault Keycard',
   rooftop_key: 'Rooftop Seal',
+  harbor_key: 'Harbor Key',
+  sewer_valve_key: 'Sewer Key',
+  freight_key: 'Freight Key',
+  dam_keycard: 'Dam Keycard',
+  cable_car_token: 'Gondola Token',
+  catacomb_key: 'Catacomb Key',
+  monastery_crest: 'Abbey Crest',
+  metro_pass: 'Metro Pass',
+  carnival_ticket: 'Golden Pass',
+  lighthouse_key: 'Beacon Key',
+  ubcs_override: 'U.B.C.S. Card',
+  clocktower_gear: 'Belfry Key',
+  nest_level1: 'NEST L1 Card',
+  nest_omega_key: 'NEST Omega',
+  master_evac_cipher: 'Evac Cipher',
 };
 
 const FLOOR_BOUNDS: Record<FloorId, { minX: number; maxX: number; minZ: number; maxZ: number }> = {
-  '5F': { minX: 50, maxX: 76, minZ: -19, maxZ: 9 },
-  '4F': { minX: 20, maxX: 76, minZ: -77, maxZ: 9 },
-  '3F': { minX: 20, maxX: 76, minZ: -77, maxZ: 9 },
-  '2F': { minX: -18, maxX: 133, minZ: -77, maxZ: 28 },
-  '1F': { minX: -30, maxX: 133, minZ: -77, maxZ: 89 },
-  B1: { minX: -26, maxX: 108, minZ: -77, maxZ: 88 },
-  B2: { minX: 19, maxX: 53, minZ: -77, maxZ: -41 },
+  '10F': { minX: -28, maxX: 140, minZ: 4, maxZ: 90 },
+  '9F': { minX: -28, maxX: 140, minZ: 4, maxZ: 90 },
+  '8F': { minX: -28, maxX: 140, minZ: 4, maxZ: 90 },
+  '7F': { minX: -28, maxX: 140, minZ: 4, maxZ: 90 },
+  '6F': { minX: -28, maxX: 140, minZ: 4, maxZ: 90 },
+  '5F': { minX: -28, maxX: 140, minZ: -19, maxZ: 90 },
+  '4F': { minX: -28, maxX: 140, minZ: -77, maxZ: 90 },
+  '3F': { minX: -28, maxX: 250, minZ: -77, maxZ: 210 },
+  '2F': { minX: -148, maxX: 250, minZ: -150, maxZ: 210 },
+  '1F': { minX: -148, maxX: 250, minZ: -150, maxZ: 210 },
+  B1: { minX: -108, maxX: 250, minZ: -150, maxZ: 174 },
+  B2: { minX: 18, maxX: 250, minZ: -150, maxZ: 30 },
 };
 
 const FLOOR_TABS: Array<{ id: FloorId; label: string }> = [
-  { id: '5F', label: '5F ROOF' },
-  { id: '4F', label: '4F THRONE/TOWER' },
-  { id: '3F', label: '3F SPIRE/TOWER' },
+  { id: '10F', label: '10F ROOF' },
+  { id: '9F', label: '9F' },
+  { id: '8F', label: '8F' },
+  { id: '7F', label: '7F' },
+  { id: '6F', label: '6F' },
+  { id: '5F', label: '5F HELIPAD' },
+  { id: '4F', label: '4F CASTLE/TOWER' },
+  { id: '3F', label: '3F SPIRE' },
   { id: '2F', label: '2F UPPER' },
   { id: '1F', label: '1F GROUNDS' },
   { id: 'B1', label: 'B1 CELLAR/LAB' },
@@ -78,9 +113,12 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
   snapshot,
   onClose,
   onEquipWeapon,
+  onSetWaypoint,
 }) => {
   const [activeFloor, setActiveFloor] = useState<FloorId>(snapshot.currentFloor);
   const [selectedRoomId, setSelectedRoomId] = useState<RoomId>(snapshot.currentRoomId);
+  const [dossierTab, setDossierTab] = useState<'guide' | 'sector'>('guide');
+  const [pinMode, setPinMode] = useState<boolean>(false);
   const initialFb = FLOOR_BOUNDS[snapshot.currentFloor];
   const initialW = initialFb.maxX - initialFb.minX;
   const [zoom, setZoom] = useState<number>(() => (initialW > 85 ? 2.2 : 1.0));
@@ -102,6 +140,8 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
   const solvedSet = useMemo(() => new Set(snapshot.solvedPuzzles), [snapshot.solvedPuzzles]);
   const ownedWeaponSet = useMemo(() => new Set(snapshot.ownedWeapons), [snapshot.ownedWeapons]);
 
+  const talkedSet = useMemo(() => new Set(snapshot.talkedSurvivors ?? []), [snapshot.talkedSurvivors]);
+
   const getRoomRemainingItems = (roomId: RoomId) =>
     ITEMS.filter((it) => it.roomId === roomId && !collectedSet.has(it.id));
 
@@ -120,11 +160,40 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
     if (visitedSet.has('garden_pond')) {
       adj.add('garden_west');
       adj.add('ruined_hamlet_west');
+      adj.add('harbor_boardwalk');
     }
+    if (visitedSet.has('harbor_boardwalk')) {
+      adj.add('garden_pond');
+      adj.add('boathouse_shed');
+      adj.add('quarry_yard');
+    }
+    if (visitedSet.has('quarry_yard')) {
+      adj.add('harbor_boardwalk');
+      adj.add('quarry_descent');
+    }
+    if (visitedSet.has('quarry_descent')) {
+      adj.add('quarry_yard');
+      adj.add('quarry_mine_b1');
+    }
+    if (visitedSet.has('quarry_mine_b1')) adj.add('quarry_descent');
     if (visitedSet.has('ruined_hamlet_west')) {
       adj.add('garden_pond');
       adj.add('frozen_mill');
+      adj.add('village_west_road');
     }
+    if (visitedSet.has('village_west_road')) {
+      adj.add('ruined_hamlet_west');
+      adj.add('village_west_outskirts');
+      adj.add('village_windmill_ruin');
+    }
+    if (visitedSet.has('village_west_outskirts')) {
+      adj.add('village_west_road');
+      adj.add('village_hunters_lodge');
+      adj.add('village_old_watchtower');
+    }
+    if (visitedSet.has('village_windmill_ruin')) adj.add('village_west_road');
+    if (visitedSet.has('village_hunters_lodge')) adj.add('village_west_outskirts');
+    if (visitedSet.has('village_old_watchtower')) adj.add('village_west_outskirts');
     if (visitedSet.has('garden_plaza')) {
       adj.add('garden_west');
       adj.add('garden_graveyard');
@@ -153,7 +222,29 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
       adj.add('abandoned_house_1');
       adj.add('abandoned_house_2');
       adj.add('tall_lady_courtyard');
+      adj.add('village_market_east');
     }
+    if (visitedSet.has('village_market_east')) {
+      adj.add('village_south_lane');
+      adj.add('village_south_common');
+      adj.add('village_east_lane');
+    }
+    if (visitedSet.has('village_east_lane')) {
+      adj.add('village_market_east');
+      adj.add('village_bakery');
+      adj.add('village_graveyard_south');
+    }
+    if (visitedSet.has('village_bakery')) adj.add('village_east_lane');
+    if (visitedSet.has('village_graveyard_south')) adj.add('village_east_lane');
+    if (visitedSet.has('village_south_common')) {
+      adj.add('village_market_east');
+      adj.add('village_south_orchard');
+    }
+    if (visitedSet.has('village_south_orchard')) {
+      adj.add('village_south_common');
+      adj.add('village_gravedigger_cottage');
+    }
+    if (visitedSet.has('village_gravedigger_cottage')) adj.add('village_south_orchard');
     if (visitedSet.has('abandoned_house_2')) adj.add('secret_basement');
     if (visitedSet.has('secret_basement')) adj.add('abandoned_house_2');
     if (visitedSet.has('tall_lady_hall')) adj.add('tall_lady_cellar');
@@ -163,11 +254,65 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
       adj.add('rpd_basement');
     }
     if (visitedSet.has('rpd_stars_office')) adj.add('rpd_main_hall');
-    if (visitedSet.has('rpd_basement')) adj.add('rpd_main_hall');
-    if (visitedSet.has('hospital_ward')) adj.add('hospital_icu');
-    if (visitedSet.has('hospital_icu')) adj.add('hospital_ward');
+    if (visitedSet.has('rpd_basement')) {
+      adj.add('rpd_main_hall');
+      adj.add('sewer_pump_room');
+    }
+    if (visitedSet.has('sewer_pump_room')) {
+      adj.add('rpd_basement');
+      adj.add('sewer_sluice_tunnel');
+    }
+    if (visitedSet.has('sewer_sluice_tunnel')) adj.add('sewer_pump_room');
+    if (visitedSet.has('city_avenue')) {
+      adj.add('east_freight_yard');
+      adj.add('umbrella_bunker_annex');
+    }
+    if (visitedSet.has('east_freight_yard')) {
+      adj.add('city_avenue');
+      adj.add('raccoon_gas_station');
+      adj.add('raccoon_diner');
+    }
+    if (visitedSet.has('umbrella_bunker_annex')) adj.add('city_avenue');
     if (visitedSet.has('cottage_1f')) adj.add('cottage_2f');
     if (visitedSet.has('cottage_2f')) adj.add('cottage_1f');
+    // Expansion Open Arches & Multi-Level Transitions
+    const pairs: Array<[RoomId, RoomId]> = [
+      ['village_west_outskirts', 'dam_access_gorge'],
+      ['harbor_boardwalk', 'logging_sawmill_yard'],
+      ['dam_access_gorge', 'logging_sawmill_yard'],
+      ['logging_sawmill_yard', 'hydro_dam_wall'],
+      ['dam_control_room', 'dam_turbine_b1'],
+      ['alpine_cable_base', 'alpine_cable_upper'],
+      ['alpine_cable_upper', 'summit_observatory'],
+      ['castle_north_causeway', 'monastery_courtyard'],
+      ['castle_north_causeway', 'glacial_cemetery_north'],
+      ['monastery_nave', 'monastery_bell_2f'],
+      ['monastery_bell_2f', 'monastery_scriptorium_2f'],
+      ['monastery_nave', 'monastery_crypt_b1'],
+      ['ice_mausoleum', 'catacomb_west_b1'],
+      ['catacomb_west_b1', 'catacomb_ossuary_b2'],
+      ['east_freight_yard', 'downtown_boulevard'],
+      ['downtown_boulevard', 'clocktower_plaza'],
+      ['clocktower_1f_foyer', 'clocktower_2f_gearroom'],
+      ['clocktower_2f_gearroom', 'clocktower_3f_belfry'],
+      ['subway_entrance', 'subway_concourse_b1'],
+      ['nest_freight_lift', 'nest_east_core_b1'],
+      ['nest_east_core_b1', 'nest_subzero_b2'],
+      ['village_graveyard_south', 'marsh_north_boardwalk'],
+      ['marsh_north_boardwalk', 'fishing_village_pier'],
+      ['marsh_north_boardwalk', 'frozen_marsh_causeway'],
+      ['swamp_shack_safe', 'carnival_midway'],
+      ['carnival_midway', 'frozen_marsh_causeway'],
+      ['carnival_midway', 'carnival_bigtop'],
+      ['frozen_marsh_causeway', 'lighthouse_cape'],
+      ['cannery_warehouse', 'smuggler_cove_b1'],
+      ['lighthouse_1f_base', 'lighthouse_2f_keepers'],
+      ['lighthouse_2f_keepers', 'lighthouse_3f_beacon'],
+    ];
+    for (const [a, b] of pairs) {
+      if (visitedSet.has(a)) adj.add(b);
+      if (visitedSet.has(b)) adj.add(a);
+    }
     return adj;
   }, [visitedSet]);
 
@@ -178,6 +323,7 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
     (d) => d.roomA === selectedRoom.id || d.roomB === selectedRoom.id
   );
   const selectedMerchants = MERCHANTS.filter((m) => m.roomId === selectedRoom.id);
+  const selectedSurvivors = SURVIVORS.filter((s) => s.roomId === selectedRoom.id);
 
   const fb = FLOOR_BOUNDS[activeFloor];
   const vbWidth = fb.maxX - fb.minX;
@@ -273,18 +419,118 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
     activeFloor === '2F' ||
     activeFloor === '3F' ||
     activeFloor === '4F';
+  const isTenStoryFloor = activeFloor !== 'B1' && activeFloor !== 'B2';
 
   const floorRooms = ROOMS.filter(
     (r) =>
       r.floor === activeFloor ||
       (r.id === 'tower_stairwell' && isTowerFloor) ||
-      (r.id === 'castle_stairwell' && isCastleFloor)
+      (r.id === 'castle_stairwell' && isCastleFloor) ||
+      ((r.id === 'hospital_stairwell' || r.id === 'station_stairwell' || r.id === 'villa_stairwell') && isTenStoryFloor)
   );
   const floorDoors = DOORS.filter((d) => d.floor === activeFloor);
   const floorPuzzles = PUZZLES.filter((p) => p.floor === activeFloor);
   const floorMerchants = MERCHANTS.filter(
     (m) => m.floor === activeFloor && visitedSet.has(m.roomId)
   );
+  const floorSurvivors = SURVIVORS.filter(
+    (s) => s.floor === activeFloor && visitedSet.has(s.roomId)
+  );
+
+  const campaign = useMemo(() => getCampaignProgress(snapshot), [snapshot]);
+
+  const activeRoute = useMemo(() => {
+    if (!snapshot.mapWaypoint) return null;
+    return computeRouteToWaypoint(
+      {
+        x: snapshot.playerX,
+        y: snapshot.playerY,
+        z: snapshot.playerZ,
+        floor: snapshot.currentFloor,
+        roomId: snapshot.currentRoomId,
+      },
+      snapshot.mapWaypoint,
+      snapshot.doorsState
+    );
+  }, [
+    snapshot.mapWaypoint,
+    snapshot.playerX,
+    snapshot.playerY,
+    snapshot.playerZ,
+    snapshot.currentFloor,
+    snapshot.currentRoomId,
+    snapshot.doorsState,
+  ]);
+
+  const focusRoomOnMap = (roomId: RoomId, floor: FloorId, pinWaypoint: boolean) => {
+    const rm = ROOM_MAP[roomId];
+    if (!rm) return;
+    const nfb = FLOOR_BOUNDS[floor];
+    const nw = nfb.maxX - nfb.minX;
+    const cx = Number(((rm.bounds.minX + rm.bounds.maxX) * 0.5).toFixed(2));
+    const cz = Number(((rm.bounds.minZ + rm.bounds.maxZ) * 0.5).toFixed(2));
+    setActiveFloor(floor);
+    setSelectedRoomId(roomId);
+    setZoom(nw > 85 ? 2.4 : 1.3);
+    setViewCenter({ x: cx - nfb.minX, z: cz - nfb.minZ });
+    if (pinWaypoint && onSetWaypoint) {
+      onSetWaypoint({
+        x: cx,
+        y: rm.floorY,
+        z: cz,
+        floor: rm.floor,
+        roomId: rm.id,
+        label: rm.name,
+      });
+    }
+  };
+
+  const placeWaypointAtClientPos = (clientX: number, clientY: number) => {
+    if (!onSetWaypoint || !svgRef.current) return;
+    const svg = svgRef.current;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return;
+    const pt = svg.createSVGPoint();
+    pt.x = clientX;
+    pt.y = clientY;
+    const svgPt = pt.matrixTransform(ctm.inverse());
+    const wx = Number((svgPt.x + fb.minX).toFixed(2));
+    const wz = Number((svgPt.y + fb.minZ).toFixed(2));
+
+    // Match room on activeFloor at (wx, wz), preferring indoor room over outdoor bounds
+    let matched: RoomDef | null = null;
+    for (const r of floorRooms) {
+      if (wx >= r.bounds.minX && wx <= r.bounds.maxX && wz >= r.bounds.minZ && wz <= r.bounds.maxZ) {
+        if (!r.isOutdoor) {
+          matched = r;
+          break;
+        }
+        if (!matched) matched = r;
+      }
+    }
+    if (!matched) {
+      let bestDist = Infinity;
+      for (const r of floorRooms) {
+        const cx = (r.bounds.minX + r.bounds.maxX) * 0.5;
+        const cz = (r.bounds.minZ + r.bounds.maxZ) * 0.5;
+        const d = Math.hypot(wx - cx, wz - cz);
+        if (d < bestDist) {
+          bestDist = d;
+          matched = r;
+        }
+      }
+    }
+    const targetRoom = matched ?? selectedRoom;
+    setSelectedRoomId(targetRoom.id);
+    onSetWaypoint({
+      x: wx,
+      y: targetRoom.floorY,
+      z: wz,
+      floor: activeFloor,
+      roomId: targetRoom.id,
+      label: targetRoom.name,
+    });
+  };
 
   const renderBlueprintWeaponStatus = () => {
     const w = snapshot.equippedWeapon;
@@ -397,6 +643,30 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
                 <Maximize2 className="h-3 w-3" />
                 FIT ALL
               </button>
+              <button
+                type="button"
+                onClick={() => setPinMode((prev) => !prev)}
+                className={`flex cursor-pointer items-center gap-1 border px-2.5 py-1 font-mono-tech text-[10px] font-bold transition-colors ${
+                  pinMode
+                    ? 'border-cyan-400 bg-cyan-500/25 text-cyan-200'
+                    : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-cyan-400/70 hover:text-cyan-200'
+                }`}
+                title="Click anywhere on the map to place a navigation pointer (or Right-Click / Double-Click anytime)"
+              >
+                <MapPin className="h-3 w-3" />
+                {pinMode ? 'CLICK MAP TO PIN' : 'ADD POINTER'}
+              </button>
+              {snapshot.mapWaypoint && (
+                <button
+                  type="button"
+                  onClick={() => onSetWaypoint?.(null)}
+                  className="flex cursor-pointer items-center gap-1 border border-red-500/45 bg-red-950/45 px-2.5 py-1 font-mono-tech text-[10px] font-semibold text-red-200 hover:bg-red-900/50"
+                  title="Remove active waypoint pointer"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  CLEAR ({Math.round(activeRoute?.distanceMeters ?? 0)}m)
+                </button>
+              )}
             </div>
 
             <svg
@@ -406,7 +676,23 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerLeave={handlePointerUp}
-              className="h-full max-h-full w-full cursor-grab select-none active:cursor-grabbing"
+              onClick={(e) => {
+                if (pinMode && dragRef.current.moved < 6) {
+                  placeWaypointAtClientPos(e.clientX, e.clientY);
+                  setPinMode(false);
+                }
+              }}
+              onDoubleClick={(e) => {
+                e.preventDefault();
+                placeWaypointAtClientPos(e.clientX, e.clientY);
+              }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                placeWaypointAtClientPos(e.clientX, e.clientY);
+              }}
+              className={`h-full max-h-full w-full select-none ${
+                pinMode ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
+              }`}
               preserveAspectRatio="xMidYMid meet"
             >
               <defs>
@@ -464,6 +750,39 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
                   <text x={toSvgX(62)} y={toSvgY(80)} fill="rgba(251,191,36,0.55)" fontSize="2.0" fontFamily="monospace" fontWeight="bold">
                     TRAIN STATION
                   </text>
+                  <text x={toSvgX(-67)} y={toSvgY(5.8)} fill="rgba(52,211,153,0.55)" fontSize="2.1" fontFamily="monospace" fontWeight="bold">
+                    ASHWOOD WEST VILLAGE
+                  </text>
+                  <text x={toSvgX(14)} y={toSvgY(112.5)} fill="rgba(251,191,36,0.55)" fontSize="2.2" fontFamily="monospace" fontWeight="bold">
+                    ASHWOOD VILLAGE SOUTH
+                  </text>
+                  <text x={toSvgX(-53)} y={toSvgY(-26)} fill="rgba(56,189,248,0.55)" fontSize="2.0" fontFamily="monospace" fontWeight="bold">
+                    TIMBER HARBOR
+                  </text>
+                  <text x={toSvgX(-52)} y={toSvgY(-54)} fill="rgba(251,146,60,0.55)" fontSize="2.0" fontFamily="monospace" fontWeight="bold">
+                    QUARRY YARD
+                  </text>
+                  <text x={toSvgX(118)} y={toSvgY(36)} fill="rgba(251,191,36,0.55)" fontSize="2.0" fontFamily="monospace" fontWeight="bold">
+                    EAST FREIGHT &amp; DINER
+                  </text>
+                  <text x={toSvgX(108)} y={toSvgY(-36)} fill="rgba(45,212,191,0.55)" fontSize="1.9" fontFamily="monospace" fontWeight="bold">
+                    CRYO-ANNEX
+                  </text>
+                  <text x={toSvgX(-140)} y={toSvgY(-62)} fill="rgba(56,189,248,0.6)" fontSize="2.3" fontFamily="monospace" fontWeight="bold">
+                    WEST DAM &amp; SAWMILL
+                  </text>
+                  <text x={toSvgX(16)} y={toSvgY(-146)} fill="rgba(196,181,253,0.6)" fontSize="2.3" fontFamily="monospace" fontWeight="bold">
+                    NORTH MONASTERY &amp; NECROPOLIS
+                  </text>
+                  <text x={toSvgX(152)} y={toSvgY(30)} fill="rgba(251,191,36,0.6)" fontSize="2.3" fontFamily="monospace" fontWeight="bold">
+                    DOWNTOWN &amp; CLOCKTOWER
+                  </text>
+                  <text x={toSvgX(138)} y={toSvgY(-42)} fill="rgba(45,212,191,0.6)" fontSize="2.3" fontFamily="monospace" fontWeight="bold">
+                    DEAD-FACTORY &amp; NEST
+                  </text>
+                  <text x={toSvgX(8)} y={toSvgY(112)} fill="rgba(52,211,153,0.6)" fontSize="2.3" fontFamily="monospace" fontWeight="bold">
+                    CARNIVAL, MARSH &amp; LIGHTHOUSE
+                  </text>
                 </>
               )}
 
@@ -492,13 +811,39 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
                   <text x={toSvgX(77)} y={toSvgY(-10)} fill="rgba(96,165,250,0.55)" fontSize="2.0" fontFamily="monospace" fontWeight="bold">
                     R.P.D. B1 BASEMENT
                   </text>
+                  <text x={toSvgX(-52)} y={toSvgY(-73)} fill="rgba(251,146,60,0.58)" fontSize="2.0" fontFamily="monospace" fontWeight="bold">
+                    QUARRY MINE B1
+                  </text>
+                  <text x={toSvgX(75)} y={toSvgY(36)} fill="rgba(52,211,153,0.58)" fontSize="2.0" fontFamily="monospace" fontWeight="bold">
+                    SUB-CITY SEWERS B1
+                  </text>
+                  <text x={toSvgX(-102)} y={toSvgY(-62)} fill="rgba(56,189,248,0.58)" fontSize="2.0" fontFamily="monospace" fontWeight="bold">
+                    DAM TURBINE B1
+                  </text>
+                  <text x={toSvgX(16)} y={toSvgY(-146)} fill="rgba(196,181,253,0.58)" fontSize="2.0" fontFamily="monospace" fontWeight="bold">
+                    MONASTERY &amp; CATACOMB B1
+                  </text>
+                  <text x={toSvgX(180)} y={toSvgY(-42)} fill="rgba(45,212,191,0.58)" fontSize="2.0" fontFamily="monospace" fontWeight="bold">
+                    NEST B1 &amp; METRO TUNNELS
+                  </text>
+                  <text x={toSvgX(96)} y={toSvgY(171)} fill="rgba(251,146,60,0.58)" fontSize="2.0" fontFamily="monospace" fontWeight="bold">
+                    SMUGGLER COVE B1
+                  </text>
                 </>
               )}
 
               {activeFloor === 'B2' && (
-                <text x={toSvgX(22.5)} y={toSvgY(-75.2)} fill="rgba(248,113,113,0.6)" fontSize="1.3" fontFamily="monospace" fontWeight="bold">
-                  CASTLE B2 DEEP OSSUARY
-                </text>
+                <>
+                  <text x={toSvgX(22.5)} y={toSvgY(-75.2)} fill="rgba(248,113,113,0.6)" fontSize="1.6" fontFamily="monospace" fontWeight="bold">
+                    CASTLE B2 DEEP OSSUARY
+                  </text>
+                  <text x={toSvgX(56)} y={toSvgY(-146)} fill="rgba(196,181,253,0.6)" fontSize="1.6" fontFamily="monospace" fontWeight="bold">
+                    B2 CATACOMB OSSUARY
+                  </text>
+                  <text x={toSvgX(184)} y={toSvgY(-42)} fill="rgba(45,212,191,0.6)" fontSize="1.6" fontFamily="monospace" fontWeight="bold">
+                    NEST SUBZERO B2 CORE
+                  </text>
+                </>
               )}
 
               {/* North Compass */}
@@ -546,9 +891,20 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
                   <g
                     key={room.id}
                     opacity={isKnown ? 1 : 0.32}
-                    className="cursor-pointer"
-                    onClick={() => {
-                      if (dragRef.current.moved < 6) setSelectedRoomId(room.id);
+                    className={pinMode ? 'cursor-crosshair' : 'cursor-pointer'}
+                    onClick={(e) => {
+                      if (pinMode) {
+                        if (dragRef.current.moved < 6) {
+                          e.stopPropagation();
+                          placeWaypointAtClientPos(e.clientX, e.clientY);
+                          setPinMode(false);
+                        }
+                        return;
+                      }
+                      if (dragRef.current.moved < 6) {
+                        setSelectedRoomId(room.id);
+                        setDossierTab('sector');
+                      }
                     }}
                   >
                     <rect
@@ -659,6 +1015,24 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
                 </g>
               ))}
 
+              {/* Survivor NPC Markers on Visited Rooms */}
+              {floorSurvivors.map((surv) => {
+                const aided = talkedSet.has(surv.id);
+                return (
+                  <g key={surv.id} transform={`translate(${toSvgX(surv.x)}, ${toSvgY(surv.z)})`}>
+                    <circle
+                      r="0.88"
+                      fill={aided ? '#10b981' : '#f59e0b'}
+                      stroke="#05080c"
+                      strokeWidth="0.15"
+                    />
+                    <text x="0" y="0.34" textAnchor="middle" fill="#05080c" fontSize="0.95" fontFamily="monospace" fontWeight="bold">
+                      S
+                    </text>
+                  </g>
+                );
+              })}
+
               {/* 5F Extraction Helipad Marker */}
               {activeFloor === '5F' && (
                 <g transform={`translate(${toSvgX(58.5)}, ${toSvgY(-5.0)})`}>
@@ -714,6 +1088,111 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
                 );
               })}
 
+              {/* Navigation Route Path to Pointer */}
+              {activeRoute && activeRoute.points.length >= 2 && (() => {
+                const segs: string[] = [];
+                let curPts: string[] = [];
+                for (let i = 0; i < activeRoute.points.length; i++) {
+                  const pt = activeRoute.points[i];
+                  if (pt.floor === activeFloor) {
+                    curPts.push(`${toSvgX(pt.x)},${toSvgY(pt.z)}`);
+                  } else {
+                    if (curPts.length >= 2) segs.push(curPts.join(' '));
+                    curPts = [];
+                  }
+                }
+                if (curPts.length >= 2) segs.push(curPts.join(' '));
+                return (
+                  <g>
+                    {segs.map((pts, idx) => (
+                      <React.Fragment key={idx}>
+                        <polyline
+                          points={pts}
+                          fill="none"
+                          stroke="#042f2e"
+                          strokeWidth={0.85 * labelScale}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                        <polyline
+                          points={pts}
+                          fill="none"
+                          stroke="#22d3ee"
+                          strokeWidth={0.44 * labelScale}
+                          strokeDasharray={`${1.2 * labelScale} ${0.75 * labelScale}`}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </React.Fragment>
+                    ))}
+                  </g>
+                );
+              })()}
+
+              {/* Current Campaign Objective Beacon */}
+              {campaign.currentStep.targetFloor === activeFloor && (
+                <g
+                  transform={`translate(${toSvgX(campaign.currentStep.targetX)}, ${toSvgY(campaign.currentStep.targetZ)})`}
+                  className="pointer-events-none"
+                >
+                  <circle
+                    r={2.1 * labelScale}
+                    fill="rgba(245, 158, 11, 0.14)"
+                    stroke="#f59e0b"
+                    strokeWidth={0.22 * labelScale}
+                    strokeDasharray={`${0.55 * labelScale} ${0.35 * labelScale}`}
+                  />
+                  <polygon
+                    points={`0,${-1.2 * labelScale} ${0.9 * labelScale},0 0,${1.2 * labelScale} ${-0.9 * labelScale},0`}
+                    fill="#f59e0b"
+                    stroke="#1c1917"
+                    strokeWidth={0.18 * labelScale}
+                  />
+                  <text
+                    x="0"
+                    y={2.4 * labelScale}
+                    textAnchor="middle"
+                    fill="#fcd34d"
+                    fontSize={0.98 * labelScale}
+                    fontFamily="monospace"
+                    fontWeight="bold"
+                  >
+                    GOAL
+                  </text>
+                </g>
+              )}
+
+              {/* Active Waypoint Pointer Pin */}
+              {snapshot.mapWaypoint && snapshot.mapWaypoint.floor === activeFloor && (
+                <g transform={`translate(${toSvgX(snapshot.mapWaypoint.x)}, ${toSvgY(snapshot.mapWaypoint.z)})`}>
+                  <circle
+                    r={1.7 * labelScale}
+                    fill="rgba(34, 211, 238, 0.16)"
+                    stroke="#22d3ee"
+                    strokeWidth={0.2 * labelScale}
+                    strokeDasharray={`${0.55 * labelScale} ${0.35 * labelScale}`}
+                  />
+                  <polygon
+                    points={`0,${-1.45 * labelScale} ${1.05 * labelScale},0 0,${1.45 * labelScale} ${-1.05 * labelScale},0`}
+                    fill="#22d3ee"
+                    stroke="#042f2e"
+                    strokeWidth={0.2 * labelScale}
+                  />
+                  <circle r={0.32 * labelScale} fill="#ecfeff" />
+                  <text
+                    x="0"
+                    y={-2.1 * labelScale}
+                    textAnchor="middle"
+                    fill="#67e8f9"
+                    fontSize={1.05 * labelScale}
+                    fontFamily="monospace"
+                    fontWeight="bold"
+                  >
+                    POINTER
+                  </text>
+                </g>
+              )}
+
               {/* Player Marker */}
               {activeFloor === snapshot.currentFloor && (
                 <g transform={`translate(${toSvgX(snapshot.playerX)}, ${toSvgY(snapshot.playerZ)}) rotate(${playerDeg})`}>
@@ -749,29 +1228,193 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="inline-block h-2.5 w-2.5 rotate-45 bg-amber-400" />
-                  Puzzle
+                  Goal / Puzzle
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="inline-block h-2.5 w-2.5 bg-amber-600" />
-                  Merchant
+                  <span className="inline-block h-2.5 w-2.5 rotate-45 bg-cyan-400" />
+                  Pointer
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="inline-block h-2.5 w-2.5 bg-emerald-400" />
+                  Survivor
                 </span>
               </div>
               <span className="text-emerald-400/90 tabular-nums">
-                Explored {snapshot.visitedRooms.length}/{ROOMS.length} Sectors
+                Progress {campaign.completedCount}/{campaign.totalCount} ({campaign.percent}%) · Explored {campaign.roomsVisited}/{campaign.totalRooms}
               </span>
             </div>
           </div>
 
-          {/* Right Tactical Dossier (Mission, Weapon HUD, Sector Info & Keys) */}
-          <div className="flex min-h-0 flex-col justify-between border-t border-emerald-500/20 bg-[#080d12] p-4 lg:col-span-3 lg:border-t-0 lg:border-l">
-            <div className="space-y-3 overflow-y-auto pr-1">
-              {/* Active Mission & Objective Banner */}
-              <div className="border border-amber-500/45 bg-amber-950/25 p-3">
-                <div className="font-mono-tech text-[10px] tracking-widest text-amber-400 uppercase">
-                  {snapshot.missionTitle}
+          {/* Right Tactical Dossier (Progress Tracker, What To Do Next, Weapon HUD, Sector Info & Keys) */}
+          <div className="flex min-h-0 flex-col border-t border-emerald-500/20 bg-[#080d12] p-4 lg:col-span-3 lg:border-t-0 lg:border-l">
+            {/* Overall Progress Bar + Active Next Action Card */}
+            <div className="space-y-2.5 pb-3">
+              <div className="border border-emerald-500/35 bg-[#071015] p-3">
+                <div className="flex items-center justify-between font-mono-tech text-[10px] tracking-widest uppercase">
+                  <span className="font-bold text-emerald-400">Campaign Progress</span>
+                  <span className="font-bold text-zinc-100 tabular-nums">
+                    {campaign.completedCount}/{campaign.totalCount} · {campaign.percent}%
+                  </span>
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-amber-100">{snapshot.objectiveText}</p>
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden bg-zinc-900">
+                  <div className="h-full bg-emerald-400" style={{ width: `${campaign.percent}%` }} />
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono-tech text-[10px] text-zinc-400 tabular-nums">
+                  <span>Rooms {campaign.roomsVisited}/{campaign.totalRooms}</span>
+                  <span aria-hidden="true" className="text-zinc-700">·</span>
+                  <span>Puzzles {campaign.puzzlesSolved}/{campaign.totalPuzzles}</span>
+                  <span aria-hidden="true" className="text-zinc-700">·</span>
+                  <span>Keys {campaign.keysCount}/{campaign.totalKeys}</span>
+                  <span aria-hidden="true" className="text-zinc-700">·</span>
+                  <span>Survivors {campaign.survivorsAided}/{campaign.totalSurvivors}</span>
+                </div>
               </div>
+
+              <div className="border border-amber-500/50 bg-amber-950/25 p-3">
+                <div className="flex items-center justify-between gap-2 font-mono-tech text-[10px] tracking-widest uppercase">
+                  <span className="flex items-center gap-1 font-bold text-amber-400">
+                    <Target className="h-3.5 w-3.5" />
+                    What To Do Next
+                  </span>
+                  <span className="shrink-0 font-bold text-amber-200 tabular-nums">
+                    {campaign.currentStep.targetFloor}
+                  </span>
+                </div>
+                <div className="mt-1 text-sm font-bold text-white">{campaign.currentStep.title}</div>
+                <p className="mt-1 text-xs leading-relaxed text-amber-100/95">{snapshot.objectiveText}</p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-amber-500/25 pt-2">
+                  <span className="font-mono-tech text-[10px] text-amber-300">
+                    Target: {campaign.currentStep.targetRoomName} [{campaign.currentStep.targetFloor}]
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      focusRoomOnMap(
+                        campaign.currentStep.targetRoomId,
+                        campaign.currentStep.targetFloor,
+                        true
+                      )
+                    }
+                    className="flex cursor-pointer items-center gap-1 border border-cyan-400/60 bg-cyan-950/60 px-2.5 py-1 font-mono-tech text-[10px] font-bold text-cyan-200 hover:bg-cyan-900/60"
+                  >
+                    <Navigation className="h-3 w-3" />
+                    {snapshot.mapWaypoint?.roomId === campaign.currentStep.targetRoomId
+                      ? `ROUTING (${Math.round(activeRoute?.distanceMeters ?? 0)}m)`
+                      : 'PIN & SHOW WAY'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Dossier View Switcher */}
+              <div className="grid grid-cols-2 gap-1.5 font-mono-tech text-[10px] tracking-wider uppercase">
+                <button
+                  type="button"
+                  onClick={() => setDossierTab('guide')}
+                  className={`flex cursor-pointer items-center justify-center gap-1.5 border py-1.5 font-bold transition-colors ${
+                    dossierTab === 'guide'
+                      ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                      : 'border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
+                  }`}
+                >
+                  <ListChecks className="h-3.5 w-3.5" />
+                  Progress &amp; Steps
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDossierTab('sector')}
+                  className={`flex cursor-pointer items-center justify-center gap-1.5 border py-1.5 font-bold transition-colors ${
+                    dossierTab === 'sector'
+                      ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                      : 'border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
+                  }`}
+                >
+                  <Layers className="h-3.5 w-3.5" />
+                  Sector &amp; Gear
+                </button>
+              </div>
+            </div>
+
+            {dossierTab === 'guide' ? (
+              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+                {campaign.steps.map((step, idx) => {
+                  const isCurrent = step.id === campaign.currentStep.id && !step.completed;
+                  return (
+                    <div
+                      key={step.id}
+                      className={`border p-2.5 transition-colors ${
+                        isCurrent
+                          ? 'border-amber-400/70 bg-amber-950/30'
+                          : step.completed
+                            ? 'border-emerald-500/25 bg-emerald-950/15'
+                            : 'border-zinc-800/90 bg-[#0b1117]'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2">
+                          {step.completed ? (
+                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                          ) : isCurrent ? (
+                            <Target className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                          ) : (
+                            <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-600" />
+                          )}
+                          <div>
+                            <div className="font-mono-tech text-[9px] tracking-wider text-zinc-500 uppercase">
+                              {String(idx + 1).padStart(2, '0')} · {step.act}
+                            </div>
+                            <div
+                              className={`text-xs font-bold ${
+                                isCurrent
+                                  ? 'text-amber-200'
+                                  : step.completed
+                                    ? 'text-emerald-200/90'
+                                    : 'text-zinc-300'
+                              }`}
+                            >
+                              {step.title}
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 font-mono-tech text-[9px] font-bold uppercase ${
+                            step.completed
+                              ? 'text-emerald-400'
+                              : isCurrent
+                                ? 'text-amber-300'
+                                : 'text-zinc-500'
+                          }`}
+                        >
+                          {step.completed ? 'DONE' : isCurrent ? 'NOW' : step.targetFloor}
+                        </span>
+                      </div>
+
+                      {!step.completed && (
+                        <>
+                          <p className="mt-1.5 pl-5 text-[11px] leading-relaxed text-zinc-400">
+                            {step.action}
+                          </p>
+                          <div className="mt-2 flex items-center justify-between pl-5">
+                            <span className="font-mono-tech text-[9px] text-zinc-500">
+                              {step.targetRoomName} [{step.targetFloor}]
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => focusRoomOnMap(step.targetRoomId, step.targetFloor, true)}
+                              className="flex cursor-pointer items-center gap-1 border border-cyan-500/45 bg-cyan-950/45 px-2 py-0.5 font-mono-tech text-[9px] font-semibold text-cyan-200 hover:bg-cyan-900/50"
+                            >
+                              <Navigation className="h-2.5 w-2.5" />
+                              PIN ROUTE
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex min-h-0 flex-1 flex-col justify-between">
+                <div className="space-y-3 overflow-y-auto pr-1">
 
               {/* Equipped Weapon & Arsenal HUD */}
               <div className="border border-zinc-700 bg-[#0b1016] p-3">
@@ -855,7 +1498,7 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
                     : 'Enter this sector to survey architectural layout, hazards, and hidden supplies.'}
                 </p>
 
-                <div className="mt-3 flex items-center gap-2 border-t border-zinc-800/80 pt-3 font-mono-tech text-xs">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 pt-3 font-mono-tech text-xs">
                   {!selectedVisited ? (
                     <span className="text-zinc-500">STATUS: UNCHARTED</span>
                   ) : selectedRemaining.length === 0 ? (
@@ -868,6 +1511,25 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
                       <Search className="h-4 w-4" />
                       UNSEARCHED SUPPLIES REMAIN ({selectedRemaining.length})
                     </span>
+                  )}
+                  {onSetWaypoint && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSetWaypoint({
+                          x: Number(((selectedRoom.bounds.minX + selectedRoom.bounds.maxX) * 0.5).toFixed(2)),
+                          y: selectedRoom.floorY,
+                          z: Number(((selectedRoom.bounds.minZ + selectedRoom.bounds.maxZ) * 0.5).toFixed(2)),
+                          floor: selectedRoom.floor,
+                          roomId: selectedRoom.id,
+                          label: selectedRoom.name,
+                        })
+                      }
+                      className="flex cursor-pointer items-center gap-1 border border-cyan-500/50 bg-cyan-950/50 px-2.5 py-1 font-mono-tech text-[10px] font-bold text-cyan-200 hover:bg-cyan-900/50"
+                    >
+                      <Navigation className="h-3 w-3" />
+                      SET POINTER HERE
+                    </button>
                   )}
                 </div>
 
@@ -959,6 +1621,28 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
                   </div>
                 ))}
 
+              {/* Survivors inside selected room */}
+              {selectedVisited &&
+                selectedSurvivors.map((surv) => {
+                  const aided = talkedSet.has(surv.id);
+                  return (
+                    <div key={surv.id} className="border border-emerald-500/40 bg-[#08130f] p-3 text-xs">
+                      <div className="flex items-center justify-between font-mono-tech text-[11px]">
+                        <span className="flex items-center gap-1.5 text-emerald-300">
+                          <Users className="h-3.5 w-3.5" />
+                          {surv.name}
+                        </span>
+                        <span className={aided ? 'text-emerald-400' : 'text-amber-300'}>
+                          {aided ? 'AIDED' : 'NEEDS CONTACT'}
+                        </span>
+                      </div>
+                      <div className="mt-1 font-mono-tech text-[10px] text-zinc-400">
+                        {surv.role}
+                      </div>
+                    </div>
+                  );
+                })}
+
               {/* Puzzle status inside selected room */}
               {selectedVisited &&
                 PUZZLES.filter((p) => p.roomId === selectedRoom.id).map((puz) => (
@@ -991,7 +1675,19 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
                         : d.lockedByPuzzle
                           ? d.lockedByPuzzle === 'radio_relay_puzzle'
                             ? 'CONVOY RADIO'
-                            : '4F REACTOR LOCK'
+                            : d.lockedByPuzzle === 'sewer_sluice_puzzle'
+                              ? 'SEWER SLUICE'
+                              : d.lockedByPuzzle === 'castle_portrait_puzzle'
+                                ? 'HERALDRY LOCK'
+                                : d.lockedByPuzzle === 'station_signal_puzzle'
+                                  ? 'SIGNAL RELAY'
+                                  : d.lockedByPuzzle === 'quarry_detonator_puzzle'
+                                    ? 'BLAST DETONATOR'
+                                    : d.lockedByPuzzle === 'diner_jukebox_puzzle'
+                                      ? 'JUKEBOX RELAY'
+                                      : d.lockedByPuzzle === 'villa_musicbox_puzzle'
+                                        ? 'MUSIC BOX'
+                                        : '4F REACTOR LOCK'
                           : d.requiredKey
                             ? KEY_LABELS[d.requiredKey]
                             : 'LOCKED';
@@ -1027,34 +1723,15 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
             {/* Keycard & Clearance Footer */}
             <div className="mt-3 border-t border-zinc-800 pt-3">
               <div className="font-mono-tech text-[11px] tracking-wider text-zinc-400 uppercase tabular-nums">
-                Key Items &amp; Clearance ({snapshot.keysOwned.length}/16)
+                Key Items &amp; Clearance ({snapshot.keysOwned.length}/31)
               </div>
-              <div className="mt-2 grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    'armor_key',
-                    'helmet_key',
-                    'garden_key',
-                    'crest_key',
-                    'shed_key',
-                    'tower_passcard',
-                    'power_fuse',
-                    'castle_key',
-                    'spire_key',
-                    'castle_sigil',
-                    'villa_key',
-                    'rpd_badge',
-                    'station_key',
-                    'miranda_crest',
-                    'vault_keycard',
-                    'rooftop_key',
-                  ] as KeyId[]
-                ).map((k) => {
+              <div className="mt-2 grid max-h-36 grid-cols-3 gap-1 overflow-y-auto pr-0.5">
+                {(Object.keys(KEY_LABELS) as KeyId[]).map((k) => {
                   const owned = keysSet.has(k);
                   return (
                     <div
                       key={k}
-                      className={`border px-2 py-1 text-center font-mono-tech text-[10px] ${
+                      className={`border px-1.5 py-0.5 text-center font-mono-tech text-[9px] ${
                         owned
                           ? 'border-amber-400/60 bg-amber-950/40 text-amber-200'
                           : 'border-zinc-800 bg-zinc-950 text-zinc-600'
@@ -1066,6 +1743,8 @@ export const TacticalMapModal: React.FC<TacticalMapModalProps> = ({
                 })}
               </div>
             </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -131,6 +131,21 @@ const KEY_ORDER: KeyId[] = [
   'miranda_crest',
   'vault_keycard',
   'rooftop_key',
+  'harbor_key',
+  'sewer_valve_key',
+  'freight_key',
+  'dam_keycard',
+  'cable_car_token',
+  'catacomb_key',
+  'monastery_crest',
+  'metro_pass',
+  'carnival_ticket',
+  'lighthouse_key',
+  'ubcs_override',
+  'clocktower_gear',
+  'nest_level1',
+  'nest_omega_key',
+  'master_evac_cipher',
 ];
 
 const KEY_META: Record<KeyId, { name: string; usage: string; location: string }> = {
@@ -181,7 +196,7 @@ const KEY_META: Record<KeyId, { name: string; usage: string; location: string }>
   },
   castle_sigil: {
     name: 'Crimson Castle Sigil',
-    usage: 'Required alongside Miranda Crest & 4F Reactor Valve to unseal Tower 5F.',
+    usage: 'Required alongside Miranda Crest & Master Evac Cipher to unseal Tower 5F.',
     location: 'Guarded by Castle 4F Boss "Countess Vera"',
   },
   villa_key: {
@@ -201,7 +216,7 @@ const KEY_META: Record<KeyId, { name: string; usage: string; location: string }>
   },
   miranda_crest: {
     name: "Mother Miranda's Crest",
-    usage: 'Required with Castle Sigil & 4F Reactor Calibration to open Tower 5F Helipad.',
+    usage: 'Required with Castle Sigil & Master Evac Cipher to open Tower 5F Helipad.',
     location: 'Guarded by Mother Miranda in the Fungal Sanctum',
   },
   vault_keycard: {
@@ -213,6 +228,81 @@ const KEY_META: Record<KeyId, { name: string; usage: string; location: string }>
     name: '5F Rooftop Clearance',
     usage: 'Calibrates the 5F Helipad Bio-Reactor Seal.',
     location: 'Reward from 4F Reactor Valve Calibration',
+  },
+  harbor_key: {
+    name: 'Timber Harbor Gate Key',
+    usage: 'Unlocks the Boathouse & Quarry Rim trail beyond Timber Harbor.',
+    location: 'Recovered along the Timber Harbor boardwalk',
+  },
+  sewer_valve_key: {
+    name: 'Sewer Drainage Key',
+    usage: 'Unlocks the R.P.D. Basement Drainage Tunnel into Sub-City Sewers.',
+    location: 'Reward from Flooded Quarry Mine Detonator Puzzle',
+  },
+  freight_key: {
+    name: 'East Freight Depot Key',
+    usage: 'Unlocks the East Rail Freight Yard & Cryo-Containment Annex.',
+    location: "Reward from Stag's Head Diner Jukebox Relay",
+  },
+  dam_keycard: {
+    name: 'Hydro-Dam Control Keycard',
+    usage: 'Unlocks the Hydro-Dam Control Room above Turbine Vault B1.',
+    location: 'Reward from Sawmill Breaker Bus in West Gorge',
+  },
+  cable_car_token: {
+    name: 'Alpine Cable-Car Token',
+    usage: 'Unlocks the Summit Observatory Gondola Airlock on 2F.',
+    location: 'Guarded by Hydro-Mutant Gorgon in Dam Turbine B1',
+  },
+  catacomb_key: {
+    name: 'Ancient North Catacomb Key',
+    usage: 'Unlocks Castle North Causeway Gate to Spencer North Conservatory & Monastery.',
+    location: 'Guarded by Frost Colossus Boreas in 2F Summit Observatory',
+  },
+  monastery_crest: {
+    name: 'Monastery Sacred Crest',
+    usage: 'Unlocks the Crypt Iron Portcullis & Ice Mausoleum Brass Door.',
+    location: 'Reward from Basilica Pipe Organ in Monastery Nave',
+  },
+  metro_pass: {
+    name: 'Raccoon Metro Master Pass',
+    usage: 'Unlocks Raccoon Metro Concourse B1 beneath Clocktower Plaza.',
+    location: 'Guarded by Ashwood Inquisitor in Catacomb B1',
+  },
+  carnival_ticket: {
+    name: 'Pale Mirrors Pass',
+    usage: 'Unlocks the Hall of Pale Mirrors turnstile in the Winter Carnival.',
+    location: 'Reward from Carnival Token Machine on the Midway',
+  },
+  lighthouse_key: {
+    name: 'Lighthouse Beacon Key',
+    usage: 'Unlocks the Cape Stone Lighthouse Brass Doors.',
+    location: 'Reward from Saltwater Cannery Conveyor Lock',
+  },
+  ubcs_override: {
+    name: 'U.B.C.S. Depot Override Key',
+    usage: 'Unlocks the U.B.C.S. Command Depot Armory on Downtown Boulevard.',
+    location: 'Guarded by Lighthouse Warden Apex in 3F Beacon',
+  },
+  clocktower_gear: {
+    name: 'St. Michael Belfry Gear',
+    usage: 'Unlocks Clocktower 2F Pendulum Door up toward the 3F Belfry.',
+    location: 'Reward from St. Michael Gear Plinth on Clocktower 1F',
+  },
+  nest_level1: {
+    name: 'NEST Level-1 Security Card',
+    usage: 'Unlocks the Umbrella Dead-Factory Hatch & NEST Sub-Tunnel Gate.',
+    location: 'Guarded by Nemesis Stage 2 in Clocktower 3F Belfry',
+  },
+  nest_omega_key: {
+    name: 'NEST Omega B2 Key',
+    usage: 'Unlocks the NEST Omega Sub-Level B2 Blast Lock.',
+    location: 'Reward from NEST B1 G-Virus Gene Decoder',
+  },
+  master_evac_cipher: {
+    name: 'Master Evacuation Cipher',
+    usage: 'Final Act-III clearance needed alongside Castle Sigil & Miranda Crest for Tower 5F.',
+    location: 'Guarded by William Birkin G-4 & Terminal in NEST B2',
   },
 };
 
@@ -480,7 +570,9 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
             </div>
             <div className="border border-zinc-800 bg-[#05080b] px-3 py-1">
               <span className="text-zinc-500">STAMINA: </span>
-              <span className="font-bold text-sky-300">{snapshot.stamina}%</span>
+              <span className="font-bold text-sky-300">
+                {snapshot.stamina}/{snapshot.maxStamina}
+              </span>
             </div>
             <button
               type="button"

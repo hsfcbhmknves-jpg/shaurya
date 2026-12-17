@@ -89,10 +89,24 @@ export interface ProceduralTextureSet {
 
   contactShadow: THREE.CanvasTexture;
   bloodPool: THREE.CanvasTexture;
+  bloodSplatter: THREE.CanvasTexture;
   dustParticle: THREE.CanvasTexture;
   snowFlake: THREE.CanvasTexture;
   paintings: THREE.CanvasTexture[];
   dispose: () => void;
+}
+
+export interface LeonCharacterTextures {
+  skinMap: THREE.CanvasTexture;
+  skinBump: THREE.CanvasTexture;
+  leatherMap: THREE.CanvasTexture;
+  leatherBump: THREE.CanvasTexture;
+  shearlingMap: THREE.CanvasTexture;
+  shearlingBump: THREE.CanvasTexture;
+  hairMap: THREE.CanvasTexture;
+  hairBump: THREE.CanvasTexture;
+  fabricMap: THREE.CanvasTexture;
+  fabricBump: THREE.CanvasTexture;
 }
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -211,7 +225,7 @@ function addGrimeNoise(ctx: CanvasRenderingContext2D, w: number, h: number, coun
 }
 
 export function createProceduralTextures(maxAnisotropy: number): ProceduralTextureSet {
-  const aniso = Math.max(1, Math.min(maxAnisotropy, 8));
+  const aniso = Math.max(1, Math.min(maxAnisotropy, 16));
 
   // 1. Dark Aged Checkered Marble Floor + Height
   const [mCan, mCtx] = makeCanvas(512, 512);
@@ -255,7 +269,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(mCtx, 512, 512, 650, 0.06);
   const marbleFloor = configureColorTex(mCan, 4, 4, aniso);
   const { normalMap: marbleNormal, roughnessMap: marbleRough } = buildNormalAndRoughness(
-    mhCan, 4, 4, aniso, 2.2, 0.54, 0.94, true
+    mhCan, 4, 4, aniso, 3.1, 0.68, 0.96, true
   );
 
   // 2. Creaking Dark Oak Plank Floor
@@ -291,7 +305,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(wCtx, 512, 512, 420, 0.07);
   const woodFloor = configureColorTex(wCan, 4, 4, aniso);
   const { normalMap: woodNormal, roughnessMap: woodRough } = buildNormalAndRoughness(
-    whCan, 4, 4, aniso, 2.5, 0.64, 0.96, true
+    whCan, 4, 4, aniso, 3.3, 0.78, 0.98, true
   );
 
   // 3. Industrial Bio-Lab Grate
@@ -316,7 +330,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   gCtx.strokeRect(3, 3, 250, 250);
   const grateFloor = configureColorTex(gCan, 5, 5, aniso);
   const { normalMap: grateNormal, roughnessMap: grateRough } = buildNormalAndRoughness(
-    ghCan, 5, 5, aniso, 3.2, 0.48, 0.88, true
+    ghCan, 5, 5, aniso, 3.2, 0.60, 0.92, true
   );
 
   // 4. Exterior Wet Stone
@@ -339,7 +353,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(shCtx, 512, 512, 500, 0.14);
   const stoneFloor = configureColorTex(sCan, 5, 5, aniso);
   const { normalMap: stoneNormal, roughnessMap: stoneRough } = buildNormalAndRoughness(
-    shCan, 5, 5, aniso, 2.8, 0.64, 0.96, true
+    shCan, 5, 5, aniso, 3.4, 0.80, 0.99, true
   );
 
   // 5. Snowbound Frozen Cobblestone & Packed Snowdrifts (RE8 Winter)
@@ -369,11 +383,11 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
         gfCtx.ellipse(gx + 32, gy + 32, 24, 18, frostBias * 2, 0, Math.PI * 2);
         gfCtx.fill();
       } else {
-        // Icy dark puddle glint
-        gfCtx.fillStyle = 'rgba(72, 98, 124, 0.45)';
-        gfCtx.fillRect(gx + 6, gy + 6, 50, 50);
+        // Icy dark puddle glint (low height + smooth surface when inverted? No, mark puddle height high in heightmap? Wait: buildNormalAndRoughness inverts height so high=smooth)
+        gfCtx.fillStyle = 'rgba(42, 66, 92, 0.62)';
+        gfCtx.fillRect(gx + 4, gy + 4, 54, 54);
       }
-      const hShade = frostBias > 0.24 ? 210 : 120;
+      const hShade = frostBias > 0.24 ? 145 : 242;
       gfhCtx.fillStyle = `rgb(${hShade}, ${hShade}, ${hShade})`;
       gfhCtx.fillRect(gx + 3, gy + 3, 58, 58);
     }
@@ -392,7 +406,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(gfCtx, 512, 512, 480, 0.05);
   const gardenFloor = configureColorTex(gfCan, 6, 6, aniso);
   const { normalMap: gardenNormal, roughnessMap: gardenRough } = buildNormalAndRoughness(
-    gfhCan, 6, 6, aniso, 2.7, 0.62, 0.96, true
+    gfhCan, 6, 6, aniso, 2.6, 0.74, 0.98, true
   );
 
   // 6. Blood-Aged Victorian Manor Wallpaper + Wood Wainscoting
@@ -433,7 +447,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(mwCtx, 512, 512, 500, 0.07);
   const manorWall = configureColorTex(mwCan, 2, 1, aniso);
   const { normalMap: manorNormal, roughnessMap: manorRough } = buildNormalAndRoughness(
-    mwhCan, 2, 1, aniso, 2.4, 0.68, 0.96, true
+    mwhCan, 2, 1, aniso, 2.9, 0.80, 0.98, true
   );
 
   // 7. Subterranean Concrete & Bio-Hazard Tile Wall
@@ -460,7 +474,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(lwCtx, 512, 512, 550, 0.08);
   const labWall = configureColorTex(lwCan, 2, 1, aniso);
   const { normalMap: labNormal, roughnessMap: labRough } = buildNormalAndRoughness(
-    lwhCan, 2, 1, aniso, 2.5, 0.56, 0.92, true
+    lwhCan, 2, 1, aniso, 2.5, 0.72, 0.96, true
   );
 
   // 8. Bio-Research Tower Steel Bulkhead Wall
@@ -509,7 +523,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(twCtx, 512, 512, 400, 0.06);
   const towerWall = configureColorTex(twCan, 2, 1, aniso);
   const { normalMap: towerNormal, roughnessMap: towerRough } = buildNormalAndRoughness(
-    twhCan, 2, 1, aniso, 2.8, 0.5, 0.88, true
+    twhCan, 2, 1, aniso, 2.8, 0.66, 0.92, true
   );
 
   // 9. Dark Frosted Winter Hedge Foliage Wall
@@ -553,7 +567,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(wh2Ctx, 512, 512, 420, 0.08);
   const woodHouseWall = configureColorTex(wh2Can, 2, 1, aniso);
   const { normalMap: woodHouseNormal, roughnessMap: woodHouseRough } = buildNormalAndRoughness(
-    wh2hCan, 2, 1, aniso, 2.7, 0.72, 0.96, true
+    wh2hCan, 2, 1, aniso, 2.7, 0.80, 0.98, true
   );
 
   // 9c. Old Gothic Chapel Ashlar Stone
@@ -579,7 +593,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(chhCtx, 512, 512, 450, 0.14);
   const chapelWall = configureColorTex(chCan, 2, 1, aniso);
   const { normalMap: chapelNormal, roughnessMap: chapelRough } = buildNormalAndRoughness(
-    chhCan, 2, 1, aniso, 3.0, 0.68, 0.96, true
+    chhCan, 2, 1, aniso, 3.0, 0.78, 0.98, true
   );
 
   // 9b. Castle Ashlar Masonry Wall (deep Gothic cut stone with weathered mortar)
@@ -610,7 +624,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(cwhCtx, 512, 512, 480, 0.14);
   const castleWall = configureColorTex(cwCan, 2, 1, aniso);
   const { normalMap: castleNormal, roughnessMap: castleRough } = buildNormalAndRoughness(
-    cwhCan, 2, 1, aniso, 3.2, 0.68, 0.96, true
+    cwhCan, 2, 1, aniso, 3.8, 0.82, 0.99, true
   );
 
   // 9c. Castle Herringbone Slate & Crimson Carpet Border Floor
@@ -637,7 +651,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(cfCtx, 512, 512, 600, 0.08);
   const castleFloor = configureColorTex(cfCan, 5, 5, aniso);
   const { normalMap: castleFloorNormal, roughnessMap: castleFloorRough } = buildNormalAndRoughness(
-    cfhCan, 5, 5, aniso, 2.2, 0.56, 0.90, true
+    cfhCan, 5, 5, aniso, 3.0, 0.74, 0.96, true
   );
 
   // 9d. Carved Oak Furniture Wood (rich dark walnut/oak grain for realistic tables, cupboards, thrones)
@@ -659,7 +673,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(okCtx, 512, 512, 420, 0.06);
   const oakWood = configureColorTex(okCan, 1, 1, aniso);
   const { normalMap: oakWoodNormal, roughnessMap: oakWoodRough } = buildNormalAndRoughness(
-    okhCan, 1, 1, aniso, 1.5, 0.52, 0.84, true
+    okhCan, 1, 1, aniso, 1.5, 0.76, 0.94, true
   );
 
   // 9e. Cracked City Asphalt with Snow & Moss Crevices
@@ -685,9 +699,25 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     ashCtx.lineWidth = 3;
     ashCtx.stroke();
   }
+  // Subtle damp asphalt patches without mirror-plastic glare
+  for (let p = 0; p < 7; p++) {
+    const px = 64 + hash2d(p, 51.3) * 384;
+    const py = 64 + hash2d(p, 73.7) * 384;
+    const rx = 38 + hash2d(p, 91.1) * 56;
+    const ry = 24 + hash2d(p, 44.8) * 38;
+    const ang = hash2d(p, 19.9) * Math.PI;
+    asCtx.fillStyle = 'rgba(12, 16, 22, 0.38)';
+    asCtx.beginPath();
+    asCtx.ellipse(px, py, rx, ry, ang, 0, Math.PI * 2);
+    asCtx.fill();
+    ashCtx.fillStyle = '#a4a4a4';
+    ashCtx.beginPath();
+    ashCtx.ellipse(px, py, rx, ry, ang, 0, Math.PI * 2);
+    ashCtx.fill();
+  }
   const asphaltFloor = configureColorTex(asCan, 4, 4, aniso);
   const { normalMap: asphaltNormal, roughnessMap: asphaltRough } = buildNormalAndRoughness(
-    ashCan, 4, 4, aniso, 2.4, 0.62, 0.94, true
+    ashCan, 4, 4, aniso, 3.0, 0.72, 0.97, true
   );
 
   // 9f. St. Jude Memorial Hospital Sterile Tile
@@ -709,7 +739,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(htCtx, 512, 512, 540, 0.09);
   const hospitalTile = configureColorTex(htCan, 5, 5, aniso);
   const { normalMap: hospitalNormal, roughnessMap: hospitalRough } = buildNormalAndRoughness(
-    hthCan, 5, 5, aniso, 1.9, 0.45, 0.85, true
+    hthCan, 5, 5, aniso, 2.0, 0.60, 0.92, true
   );
 
   // 9g. Raccoon Police Department (R.P.D.) Mahogany Paneling + Marble Trim Wall
@@ -734,7 +764,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(rpdCtx, 512, 512, 500, 0.08);
   const rpdWall = configureColorTex(rpdCan, 2, 1, aniso);
   const { normalMap: rpdNormal, roughnessMap: rpdRough } = buildNormalAndRoughness(
-    rpdhCan, 2, 1, aniso, 2.2, 0.56, 0.90, true
+    rpdhCan, 2, 1, aniso, 2.2, 0.74, 0.96, true
   );
 
   // 9h. Tall Lady's Villa Ornamental Cream & Gold Plaster Wall
@@ -757,7 +787,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(vlCtx, 512, 512, 420, 0.07);
   const villaWall = configureColorTex(vlCan, 2, 1, aniso);
   const { normalMap: villaNormal, roughnessMap: villaRough } = buildNormalAndRoughness(
-    vlhCan, 2, 1, aniso, 2.0, 0.55, 0.88, true
+    vlhCan, 2, 1, aniso, 2.0, 0.74, 0.95, true
   );
 
   // 9i. Soot-Stained Victorian Train Station Brick Wall
@@ -781,7 +811,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   addGrimeNoise(stCtx, 512, 512, 700, 0.12);
   const stationWall = configureColorTex(stCan, 2, 1, aniso);
   const { normalMap: stationNormal, roughnessMap: stationRough } = buildNormalAndRoughness(
-    sthCan, 2, 1, aniso, 2.9, 0.68, 0.96, true
+    sthCan, 2, 1, aniso, 3.4, 0.80, 0.99, true
   );
 
   // 9j. Moss, Lichen & Vine Foliage Texture
@@ -836,27 +866,69 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const contactShadow = new THREE.CanvasTexture(csCan);
   contactShadow.needsUpdate = true;
 
-  // 11. Organic Blood Pool Decal
-  const [bCan, bCtx] = makeCanvas(256, 256);
-  const bGrad = bCtx.createRadialGradient(128, 128, 12, 128, 128, 105);
-  bGrad.addColorStop(0, 'rgba(92, 5, 8, 0.94)');
-  bGrad.addColorStop(0.55, 'rgba(64, 4, 6, 0.8)');
-  bGrad.addColorStop(1, 'rgba(30, 0, 0, 0)');
-  bCtx.fillStyle = bGrad;
-  bCtx.beginPath();
-  bCtx.ellipse(128, 128, 92, 68, 0.4, 0, Math.PI * 2);
-  bCtx.fill();
-  bCtx.fillStyle = 'rgba(72, 5, 7, 0.74)';
-  for (let i = 0; i < 9; i++) {
-    const ang = (i * Math.PI * 2) / 9 + 0.3;
-    const dist = 62 + (i % 3) * 18;
+  // 11. Rich 512x512 Organic Arterial Blood Pool Decal
+  const [bCan, bCtx] = makeCanvas(512, 512);
+  const drawBloodLobe = (cx: number, cy: number, rx: number, ry: number, rot: number, darkAlpha: number) => {
+    const grad = bCtx.createRadialGradient(cx, cy, Math.min(rx, ry) * 0.12, cx, cy, Math.max(rx, ry));
+    grad.addColorStop(0, `rgba(110, 8, 12, ${darkAlpha})`);
+    grad.addColorStop(0.55, `rgba(74, 4, 7, ${darkAlpha * 0.92})`);
+    grad.addColorStop(0.84, `rgba(42, 3, 5, ${darkAlpha * 0.72})`);
+    grad.addColorStop(1, 'rgba(20, 0, 0, 0)');
+    bCtx.save();
+    bCtx.translate(cx, cy);
+    bCtx.rotate(rot);
+    bCtx.scale(rx, ry);
+    bCtx.fillStyle = grad;
     bCtx.beginPath();
-    bCtx.arc(128 + Math.cos(ang) * dist, 128 + Math.sin(ang) * dist, 8 + (i % 4) * 4, 0, Math.PI * 2);
+    bCtx.arc(0, 0, 1, 0, Math.PI * 2);
     bCtx.fill();
+    bCtx.restore();
+  };
+  drawBloodLobe(256, 256, 178, 134, 0.35, 0.96);
+  drawBloodLobe(218, 224, 108, 72, -0.5, 0.90);
+  drawBloodLobe(308, 286, 94, 62, 0.9, 0.88);
+  for (let i = 0; i < 34; i++) {
+    const ang = hash2d(i, 4.1) * Math.PI * 2;
+    const dist = 105 + hash2d(i, 9.3) * 125;
+    const rad = 5 + hash2d(i, 17.7) * 20;
+    const sx = 256 + Math.cos(ang) * dist;
+    const sy = 256 + Math.sin(ang) * dist * 0.85;
+    drawBloodLobe(sx, sy, rad * (1 + hash2d(i, 2.2) * 0.8), rad * 0.78, ang, 0.82);
   }
   const bloodPool = new THREE.CanvasTexture(bCan);
   bloodPool.colorSpace = THREE.SRGBColorSpace;
+  bloodPool.anisotropy = aniso;
   bloodPool.needsUpdate = true;
+
+  // 11b. Directional Arterial Spray & Drag Smear Blood Splatter Decal
+  const [bsCan, bsCtx] = makeCanvas(512, 512);
+  for (let s = 0; s < 5; s++) {
+    const sy = 155 + s * 46 + (hash2d(s, 3.1) - 0.5) * 18;
+    const smear = bsCtx.createLinearGradient(50, sy, 460, sy);
+    smear.addColorStop(0, 'rgba(98, 7, 10, 0.88)');
+    smear.addColorStop(0.55, 'rgba(72, 4, 7, 0.72)');
+    smear.addColorStop(1, 'rgba(32, 2, 3, 0)');
+    bsCtx.strokeStyle = smear;
+    bsCtx.lineWidth = 18 + (s % 3) * 9;
+    bsCtx.lineCap = 'round';
+    bsCtx.beginPath();
+    bsCtx.moveTo(64 + s * 10, sy);
+    bsCtx.bezierCurveTo(185, sy + ((s % 2) * 2 - 1) * 22, 315, sy - ((s % 2) * 2 - 1) * 16, 445 - s * 16, sy + 8);
+    bsCtx.stroke();
+  }
+  for (let d = 0; d < 64; d++) {
+    const dx = 40 + hash2d(d, 11.4) * 430;
+    const dy = 70 + hash2d(d, 23.8) * 370;
+    const r = 3 + hash2d(d, 31.1) * 16;
+    bsCtx.fillStyle = `rgba(${78 + Math.round(hash2d(d, 5.5) * 30)}, 5, 8, ${0.55 + hash2d(d, 8.8) * 0.38})`;
+    bsCtx.beginPath();
+    bsCtx.ellipse(dx, dy, r * 1.45, r * 0.72, (hash2d(d, 19.2) - 0.5) * 0.6, 0, Math.PI * 2);
+    bsCtx.fill();
+  }
+  const bloodSplatter = new THREE.CanvasTexture(bsCan);
+  bloodSplatter.colorSpace = THREE.SRGBColorSpace;
+  bloodSplatter.anisotropy = aniso;
+  bloodSplatter.needsUpdate = true;
 
   // 12. Atmospheric Dust / Ash Particle Sprite
   const [dCan, dCtx] = makeCanvas(64, 64);
@@ -933,7 +1005,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     stationWall, stationNormal, stationRough,
     mossVine, mossNormal,
     waterNormal,
-    contactShadow, bloodPool, dustParticle, snowFlake,
+    contactShadow, bloodPool, bloodSplatter, dustParticle, snowFlake,
     ...paintings,
   ];
 
@@ -961,6 +1033,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     waterNormal,
     contactShadow,
     bloodPool,
+    bloodSplatter,
     dustParticle,
     snowFlake,
     paintings,
@@ -968,4 +1041,146 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
       allTex.forEach((t) => t.dispose());
     },
   };
+}
+
+let cachedLeonTex: LeonCharacterTextures | null = null;
+
+export function getLeonCharacterTextures(): LeonCharacterTextures {
+  if (cachedLeonTex) return cachedLeonTex;
+
+  const mkTex = (canvas: HTMLCanvasElement, isColor: boolean, rx = 1, ry = 1): THREE.CanvasTexture => {
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    t.needsUpdate = true;
+    return t;
+  };
+
+  // 1. Realistic Human Skin Albedo + Pore/Stubble Bump
+  const [skCan, skCtx] = makeCanvas(256, 256);
+  const [skbCan, skbCtx] = makeCanvas(256, 256);
+  const skGrad = skCtx.createLinearGradient(0, 0, 0, 256);
+  skGrad.addColorStop(0, '#d8a68d');
+  skGrad.addColorStop(0.55, '#cf997e');
+  skGrad.addColorStop(1, '#bd8972');
+  skCtx.fillStyle = skGrad;
+  skCtx.fillRect(0, 0, 256, 256);
+  skbCtx.fillStyle = '#909090';
+  skbCtx.fillRect(0, 0, 256, 256);
+
+  // Subtle subsurface flush & realistic pores + jaw stubble micro-detail
+  for (let i = 0; i < 2400; i++) {
+    const x = hash2d(i, 1.9) * 256;
+    const y = hash2d(i, 5.7) * 256;
+    const warm = hash2d(i, 8.3) > 0.45;
+    skCtx.fillStyle = warm ? 'rgba(182, 102, 86, 0.08)' : 'rgba(235, 198, 176, 0.06)';
+    skCtx.fillRect(x, y, 2, 2);
+    skbCtx.fillStyle = warm ? 'rgba(40,40,40,0.22)' : 'rgba(210,210,210,0.18)';
+    skbCtx.fillRect(x, y, 1.4, 1.4);
+  }
+  // Fine lower-jaw 5-o'clock stubble hint
+  for (let i = 0; i < 900; i++) {
+    const x = hash2d(i, 14.2) * 256;
+    const y = 162 + hash2d(i, 22.8) * 92;
+    skCtx.fillStyle = 'rgba(58, 42, 34, 0.14)';
+    skCtx.fillRect(x, y, 1.3, 1.8);
+    skbCtx.fillStyle = 'rgba(230,230,230,0.28)';
+    skbCtx.fillRect(x, y, 1.2, 1.6);
+  }
+
+  // 2. Distressed Sheepskin Bomber Leather (RE4 Leon Jacket)
+  const [ltCan, ltCtx] = makeCanvas(256, 256);
+  const [ltbCan, ltbCtx] = makeCanvas(256, 256);
+  ltCtx.fillStyle = '#3d2517';
+  ltCtx.fillRect(0, 0, 256, 256);
+  ltbCtx.fillStyle = '#888888';
+  ltbCtx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) {
+    const x = hash2d(i, 3.3) * 256;
+    const y = hash2d(i, 7.1) * 256;
+    const r = 1 + hash2d(i, 11.7) * 3.5;
+    const hi = hash2d(i, 19.3) > 0.5;
+    ltCtx.fillStyle = hi ? 'rgba(92, 58, 36, 0.16)' : 'rgba(24, 14, 8, 0.2)';
+    ltCtx.fillRect(x, y, r, r);
+    ltbCtx.fillStyle = hi ? 'rgba(215, 215, 215, 0.25)' : 'rgba(35, 35, 35, 0.28)';
+    ltbCtx.fillRect(x, y, r, r);
+  }
+  // Crease lines & jacket stitching
+  ltCtx.strokeStyle = 'rgba(22, 12, 7, 0.42)';
+  ltCtx.lineWidth = 2;
+  ltbCtx.strokeStyle = 'rgba(28, 28, 28, 0.5)';
+  ltbCtx.lineWidth = 2;
+  for (let c = 0; c < 14; c++) {
+    const y = c * 18 + 6;
+    ltCtx.beginPath(); ltCtx.moveTo(0, y); ltCtx.bezierCurveTo(85, y + 5, 170, y - 5, 256, y + 2); ltCtx.stroke();
+    ltbCtx.beginPath(); ltbCtx.moveTo(0, y); ltbCtx.bezierCurveTo(85, y + 5, 170, y - 5, 256, y + 2); ltbCtx.stroke();
+  }
+
+  // 3. Natural Cream Shearling Wool Collar
+  const [shCan, shCtx] = makeCanvas(256, 256);
+  const [shbCan, shbCtx] = makeCanvas(256, 256);
+  shCtx.fillStyle = '#c8b89b';
+  shCtx.fillRect(0, 0, 256, 256);
+  shbCtx.fillStyle = '#606060';
+  shbCtx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1600; i++) {
+    const x = hash2d(i, 4.4) * 256;
+    const y = hash2d(i, 9.9) * 256;
+    const rad = 2 + hash2d(i, 15.1) * 5;
+    const bright = hash2d(i, 27.6) > 0.42;
+    shCtx.fillStyle = bright ? 'rgba(235, 224, 202, 0.28)' : 'rgba(130, 114, 92, 0.24)';
+    shCtx.beginPath(); shCtx.arc(x, y, rad, 0, Math.PI * 2); shCtx.fill();
+    shbCtx.fillStyle = bright ? 'rgba(235, 235, 235, 0.35)' : 'rgba(30, 30, 30, 0.35)';
+    shbCtx.beginPath(); shbCtx.arc(x, y, rad, 0, Math.PI * 2); shbCtx.fill();
+  }
+
+  // 4. Layered RE4 Sandy-Chestnut Hair Strands
+  const [hrCan, hrCtx] = makeCanvas(256, 256);
+  const [hrbCan, hrbCtx] = makeCanvas(256, 256);
+  hrCtx.fillStyle = '#6b4e33';
+  hrCtx.fillRect(0, 0, 256, 256);
+  hrbCtx.fillStyle = '#787878';
+  hrbCtx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 900; i++) {
+    const x = hash2d(i, 2.7) * 256;
+    const w = 1 + hash2d(i, 6.2) * 2.2;
+    const shade = hash2d(i, 12.9);
+    hrCtx.fillStyle = shade > 0.68 ? 'rgba(164, 128, 86, 0.48)' : shade > 0.32 ? 'rgba(98, 70, 44, 0.45)' : 'rgba(54, 37, 22, 0.52)';
+    hrCtx.fillRect(x, 0, w, 256);
+    hrbCtx.fillStyle = shade > 0.5 ? 'rgba(220,220,220,0.4)' : 'rgba(40,40,40,0.4)';
+    hrbCtx.fillRect(x, 0, w, 256);
+  }
+
+  // 5. Tactical Cargo Ripstop Weave
+  const [fbCan, fbCtx] = makeCanvas(256, 256);
+  const [fbbCan, fbbCtx] = makeCanvas(256, 256);
+  fbCtx.fillStyle = '#1e242c';
+  fbCtx.fillRect(0, 0, 256, 256);
+  fbbCtx.fillStyle = '#808080';
+  fbbCtx.fillRect(0, 0, 256, 256);
+  for (let p = 0; p < 256; p += 4) {
+    fbCtx.fillStyle = 'rgba(255,255,255,0.03)';
+    fbCtx.fillRect(p, 0, 1, 256);
+    fbCtx.fillRect(0, p, 256, 1);
+    fbbCtx.fillStyle = 'rgba(210,210,210,0.28)';
+    fbbCtx.fillRect(p, 0, 1, 256);
+    fbbCtx.fillRect(0, p, 256, 1);
+  }
+  addGrimeNoise(fbCtx, 256, 256, 550, 0.06);
+
+  cachedLeonTex = {
+    skinMap: mkTex(skCan, true),
+    skinBump: mkTex(skbCan, false),
+    leatherMap: mkTex(ltCan, true, 2, 2),
+    leatherBump: mkTex(ltbCan, false, 2, 2),
+    shearlingMap: mkTex(shCan, true, 2, 2),
+    shearlingBump: mkTex(shbCan, false, 2, 2),
+    hairMap: mkTex(hrCan, true, 2, 1),
+    hairBump: mkTex(hrbCan, false, 2, 1),
+    fabricMap: mkTex(fbCan, true, 3, 3),
+    fabricBump: mkTex(fbbCan, false, 3, 3),
+  };
+  return cachedLeonTex;
 }

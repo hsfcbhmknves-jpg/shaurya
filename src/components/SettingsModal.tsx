@@ -13,11 +13,14 @@ import {
   X,
 } from 'lucide-react';
 import {
+  CameraDistance3P,
   CameraPerspective,
   GameHudSnapshot,
   GameSettings,
+  GoreLevel,
   GraphicsQuality,
   KeyBindingAction,
+  ReticleStyle,
 } from '../game/types';
 
 interface SettingsModalProps {
@@ -42,9 +45,10 @@ const KEY_LABELS: Array<{ action: KeyBindingAction; label: string; hint?: string
   { action: 'moveRight', label: 'Strafe Right' },
   { action: 'sprint', label: 'Sprint' },
   { action: 'aim', label: 'Aim / Scope', hint: 'Also Right Mouse' },
-  { action: 'fire', label: 'Attack / Shoot', hint: 'Also Left Mouse' },
+  { action: 'fire', label: 'Attack / Shoot / Push Grapple', hint: 'Also Left Mouse' },
   { action: 'reload', label: 'Reload Firearm' },
   { action: 'interact', label: 'Interact / Doors / Search' },
+  { action: 'flashlight', label: 'Toggle Flashlight' },
   { action: 'heal', label: 'Quick Heal (Herb / Spray)' },
   { action: 'inventory', label: 'Open Attaché Inventory' },
   { action: 'map', label: 'Open Tactical Map' },
@@ -146,7 +150,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             [
               { id: 'display', label: 'Display & Camera', icon: Monitor },
               { id: 'audio', label: 'Audio', icon: Volume2 },
-              { id: 'controls', label: 'Key Bindings', icon: Keyboard },
+              { id: 'controls', label: 'Controls & Keys', icon: Keyboard },
               { id: 'saves', label: 'Save / Load', icon: HardDrive },
             ] as const
           ).map((item) => {
@@ -176,7 +180,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Content */}
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
           {tab === 'display' && (
-            <div className="space-y-5">
+            <div className="space-y-4">
               {/* Camera Perspective */}
               <div className="border border-zinc-800 bg-[#0b1016] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -217,6 +221,78 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
+              {/* Third-Person Over-Shoulder Camera Distance */}
+              <div className="border border-zinc-800 bg-[#0b1016] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="font-mono-tech text-xs font-bold text-zinc-100 uppercase">
+                      Third-Person Camera Distance
+                    </div>
+                    <p className="mt-0.5 text-xs text-zinc-400">
+                      Adjusts how tight the over-the-shoulder camera frames Leon.
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    {(
+                      [
+                        { id: 'close', label: 'Tight Close' },
+                        { id: 'standard', label: 'Standard RE4' },
+                        { id: 'wide', label: 'Wide' },
+                      ] as Array<{ id: CameraDistance3P; label: string }>
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onUpdateSettings({ cameraDistance3p: opt.id })}
+                        className={`cursor-pointer border px-3 py-2 font-mono-tech text-xs font-bold uppercase ${
+                          settings.cameraDistance3p === opt.id
+                            ? 'border-emerald-400 bg-emerald-950/60 text-emerald-200'
+                            : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:border-zinc-500'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Crosshair Reticle Style */}
+              <div className="border border-zinc-800 bg-[#0b1016] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="font-mono-tech text-xs font-bold text-zinc-100 uppercase">
+                      Targeting Reticle
+                    </div>
+                    <p className="mt-0.5 text-xs text-zinc-400">
+                      Choose between full dynamic brackets, a minimal dot, or pure survival-horror immersion.
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    {(
+                      [
+                        { id: 'dynamic', label: 'Dynamic' },
+                        { id: 'dot', label: 'Center Dot' },
+                        { id: 'off', label: 'Off' },
+                      ] as Array<{ id: ReticleStyle; label: string }>
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onUpdateSettings({ reticleStyle: opt.id })}
+                        className={`cursor-pointer border px-3 py-2 font-mono-tech text-xs font-bold uppercase ${
+                          settings.reticleStyle === opt.id
+                            ? 'border-amber-400 bg-amber-950/60 text-amber-200'
+                            : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:border-zinc-500'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
               {/* Weapon Visibility Toggle */}
               <div className="border border-zinc-800 bg-[#0b1016] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -225,7 +301,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       Weapon Viewmodel Visibility
                     </div>
                     <p className="mt-0.5 text-xs text-zinc-400">
-                      Hide the weapon mesh on screen for clean survival horror immersion (default: Hidden).
+                      Hide the weapon mesh on screen when idle (weapons always draw when aiming or reloading).
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -255,24 +331,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              {/* Graphics Quality */}
-              <div className="border border-zinc-800 bg-[#0b1016] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="font-mono-tech text-xs font-bold text-zinc-100 uppercase">
-                      Graphics Quality
-                    </div>
-                    <p className="mt-0.5 text-xs text-zinc-400">
-                      Controls shadow resolution and pixel density. Medium is tuned for smooth 60 FPS.
-                    </p>
+              {/* Graphics Quality, Shadows, Post-Processing, Gore */}
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="border border-zinc-800 bg-[#0b1016] p-4">
+                  <div className="font-mono-tech text-xs font-bold text-zinc-100 uppercase">
+                    Graphics Quality Preset
                   </div>
-                  <div className="flex gap-2">
+                  <p className="mt-0.5 text-xs text-zinc-400">
+                    Sets texture/pixel resolution and shadow map size.
+                  </p>
+                  <div className="mt-3 flex gap-2">
                     {(['low', 'medium', 'high'] as GraphicsQuality[]).map((q) => (
                       <button
                         key={q}
                         type="button"
                         onClick={() => onUpdateSettings({ quality: q })}
-                        className={`cursor-pointer border px-3.5 py-2 font-mono-tech text-xs font-bold uppercase ${
+                        className={`flex-1 cursor-pointer border py-2 font-mono-tech text-xs font-bold uppercase ${
                           settings.quality === q
                             ? 'border-emerald-400 bg-emerald-950/60 text-emerald-200'
                             : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:border-zinc-500'
@@ -282,6 +356,71 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </button>
                     ))}
                   </div>
+                </div>
+
+                <div className="border border-zinc-800 bg-[#0b1016] p-4">
+                  <div className="font-mono-tech text-xs font-bold text-zinc-100 uppercase">
+                    Blood &amp; Gore Intensity
+                  </div>
+                  <p className="mt-0.5 text-xs text-zinc-400">
+                    Controls blood splatter bursts during combat.
+                  </p>
+                  <div className="mt-3 flex gap-2">
+                    {(['reduced', 'standard', 'high'] as GoreLevel[]).map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => onUpdateSettings({ goreLevel: g })}
+                        className={`flex-1 cursor-pointer border py-2 font-mono-tech text-xs font-bold uppercase ${
+                          settings.goreLevel === g
+                            ? 'border-red-400 bg-red-950/60 text-red-200'
+                            : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:border-zinc-500'
+                        }`}
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border border-zinc-800 bg-[#0b1016] p-4">
+                  <div>
+                    <div className="font-mono-tech text-xs font-bold text-zinc-100 uppercase">
+                      Dynamic Shadows
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-zinc-400">Real-time environment shadow casting</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateSettings({ shadowsEnabled: !settings.shadowsEnabled })}
+                    className={`cursor-pointer border px-3.5 py-1.5 font-mono-tech text-xs font-bold uppercase ${
+                      settings.shadowsEnabled
+                        ? 'border-emerald-400 bg-emerald-950/60 text-emerald-200'
+                        : 'border-zinc-700 bg-zinc-900 text-zinc-400'
+                    }`}
+                  >
+                    {settings.shadowsEnabled ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between border border-zinc-800 bg-[#0b1016] p-4">
+                  <div>
+                    <div className="font-mono-tech text-xs font-bold text-zinc-100 uppercase">
+                      Bloom &amp; Film Vignette
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-zinc-400">Cinematic horror post-processing</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateSettings({ postProcessing: !settings.postProcessing })}
+                    className={`cursor-pointer border px-3.5 py-1.5 font-mono-tech text-xs font-bold uppercase ${
+                      settings.postProcessing
+                        ? 'border-emerald-400 bg-emerald-950/60 text-emerald-200'
+                        : 'border-zinc-700 bg-zinc-900 text-zinc-400'
+                    }`}
+                  >
+                    {settings.postProcessing ? 'ON' : 'OFF'}
+                  </button>
                 </div>
               </div>
 
@@ -341,18 +480,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 <div className="border border-zinc-800 bg-[#0b1016] p-4">
                   <div className="flex items-center justify-between font-mono-tech text-xs">
-                    <span className="font-bold text-zinc-200 uppercase">Mouse Sensitivity</span>
+                    <span className="font-bold text-zinc-200 uppercase">Camera Shake</span>
                     <span className="text-amber-300 tabular-nums">
-                      {Math.round(settings.sensitivity * 100)}%
+                      {Math.round(settings.cameraShake * 100)}%
                     </span>
                   </div>
                   <input
                     type="range"
-                    min={40}
-                    max={200}
+                    min={0}
+                    max={100}
                     step={5}
-                    value={Math.round(settings.sensitivity * 100)}
-                    onChange={(e) => onUpdateSettings({ sensitivity: Number(e.target.value) / 100 })}
+                    value={Math.round(settings.cameraShake * 100)}
+                    onChange={(e) => onUpdateSettings({ cameraShake: Number(e.target.value) / 100 })}
                     className="mt-3 w-full accent-amber-400"
                   />
                 </div>
@@ -404,11 +543,106 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   className="mt-3 w-full accent-emerald-400"
                 />
               </div>
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="border border-zinc-800 bg-[#0b1016] p-4">
+                  <div className="flex items-center justify-between font-mono-tech text-xs">
+                    <span className="font-bold text-zinc-200 uppercase">SFX &amp; Combat Volume</span>
+                    <span className="text-amber-300 tabular-nums">
+                      {Math.round(settings.sfxVolume * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={Math.round(settings.sfxVolume * 100)}
+                    onChange={(e) => onUpdateSettings({ sfxVolume: Number(e.target.value) / 100 })}
+                    className="mt-3 w-full accent-amber-400"
+                  />
+                </div>
+
+                <div className="border border-zinc-800 bg-[#0b1016] p-4">
+                  <div className="flex items-center justify-between font-mono-tech text-xs">
+                    <span className="font-bold text-zinc-200 uppercase">Ambient Horror Drones</span>
+                    <span className="text-sky-300 tabular-nums">
+                      {Math.round(settings.ambientVolume * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={Math.round(settings.ambientVolume * 100)}
+                    onChange={(e) => onUpdateSettings({ ambientVolume: Number(e.target.value) / 100 })}
+                    className="mt-3 w-full accent-sky-400"
+                  />
+                </div>
+              </div>
             </div>
           )}
 
           {tab === 'controls' && (
             <div className="space-y-4">
+              {/* Mouse & Aim Tuning */}
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div className="border border-zinc-800 bg-[#0b1016] p-4">
+                  <div className="flex items-center justify-between font-mono-tech text-xs">
+                    <span className="font-bold text-zinc-200 uppercase">Look Sensitivity</span>
+                    <span className="text-amber-300 tabular-nums">
+                      {Math.round(settings.sensitivity * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={40}
+                    max={200}
+                    step={5}
+                    value={Math.round(settings.sensitivity * 100)}
+                    onChange={(e) => onUpdateSettings({ sensitivity: Number(e.target.value) / 100 })}
+                    className="mt-3 w-full accent-amber-400"
+                  />
+                </div>
+
+                <div className="border border-zinc-800 bg-[#0b1016] p-4">
+                  <div className="flex items-center justify-between font-mono-tech text-xs">
+                    <span className="font-bold text-zinc-200 uppercase">Aim / ADS Multiplier</span>
+                    <span className="text-emerald-300 tabular-nums">
+                      {Math.round(settings.aimSensitivity * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={30}
+                    max={150}
+                    step={5}
+                    value={Math.round(settings.aimSensitivity * 100)}
+                    onChange={(e) => onUpdateSettings({ aimSensitivity: Number(e.target.value) / 100 })}
+                    className="mt-3 w-full accent-emerald-400"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between border border-zinc-800 bg-[#0b1016] p-4">
+                  <div>
+                    <div className="font-mono-tech text-xs font-bold text-zinc-100 uppercase">Invert Y-Axis</div>
+                    <div className="mt-0.5 text-[11px] text-zinc-400">Reverse vertical mouse look</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateSettings({ invertY: !settings.invertY })}
+                    className={`cursor-pointer border px-3.5 py-1.5 font-mono-tech text-xs font-bold uppercase ${
+                      settings.invertY
+                        ? 'border-amber-400 bg-amber-950/60 text-amber-200'
+                        : 'border-zinc-700 bg-zinc-900 text-zinc-400'
+                    }`}
+                  >
+                    {settings.invertY ? 'Inverted' : 'Normal'}
+                  </button>
+                </div>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2 border border-zinc-800 bg-[#0b1016] px-4 py-3">
                 <div className="text-xs text-zinc-300">
                   Click any binding and press a keyboard key to rebind. Press{' '}

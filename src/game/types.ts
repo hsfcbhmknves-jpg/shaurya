@@ -1,4 +1,16 @@
-export type FloorId = '5F' | '4F' | '3F' | '2F' | '1F' | 'B1' | 'B2';
+export type FloorId =
+  | '10F'
+  | '9F'
+  | '8F'
+  | '7F'
+  | '6F'
+  | '5F'
+  | '4F'
+  | '3F'
+  | '2F'
+  | '1F'
+  | 'B1'
+  | 'B2';
 
 export type RoomId =
   // Building 1: Ashwood Manor (1F, 2F, B1)
@@ -34,6 +46,24 @@ export type RoomId =
   | 'secret_basement'
   | 'frozen_mill'
   | 'frozen_overlook'
+  // Expanded Ashwood Village Districts & Cottages
+  | 'village_market_east'
+  | 'village_tavern'
+  | 'village_south_common'
+  | 'village_smithy'
+  | 'village_apothecary'
+  | 'village_west_road'
+  | 'village_woodcutter_cabin'
+  | 'village_ruined_shed'
+  | 'village_west_outskirts'
+  | 'village_hunters_lodge'
+  | 'village_old_watchtower'
+  | 'village_windmill_ruin'
+  | 'village_east_lane'
+  | 'village_bakery'
+  | 'village_graveyard_south'
+  | 'village_south_orchard'
+  | 'village_gravedigger_cottage'
   // Building 4: Caretaker's House (1F & 2F Attic)
   | 'cottage_1f'
   | 'cottage_2f'
@@ -41,10 +71,20 @@ export type RoomId =
   | 'armory_shed'
   // Building 6: Old Ashwood Chapel (1F)
   | 'chapel_nave'
-  // Building 7: Tall Lady's Villa (1F Courtyard/Hall & B1 Wine Cellar)
+  // Building 7: Tall Lady's Villa (B1 Wine Cellar + 1F..10F Estate + Stairwell)
   | 'tall_lady_courtyard'
   | 'tall_lady_hall'
   | 'tall_lady_cellar'
+  | 'villa_2f_gallery'
+  | 'villa_3f_parlor'
+  | 'villa_4f_opera'
+  | 'villa_5f_portraits'
+  | 'villa_6f_dressing'
+  | 'villa_7f_curio'
+  | 'villa_8f_boudoir'
+  | 'villa_9f_belltower'
+  | 'villa_10f_roof'
+  | 'villa_stairwell'
   // Building 8: Ashwood Castle (B2, B1, 1F, 2F, 3F, 4F — 6 Floors)
   | 'castle_b2_ossuary'
   | 'castle_b1_cellar'
@@ -55,7 +95,7 @@ export type RoomId =
   | 'castle_3f_reliquary'
   | 'castle_4f_throne'
   | 'castle_stairwell'
-  // Building 9: Raccoon City Avenue, R.P.D. (RE2), Hospital, Train Station & Miranda Sanctum
+  // Building 9: Raccoon City Avenue, R.P.D. (RE2), 10F Hospital, 10F Train Station & Miranda Sanctum
   | 'city_avenue'
   | 'rpd_west_office'
   | 'rpd_main_hall'
@@ -64,8 +104,27 @@ export type RoomId =
   | 'hospital_lobby'
   | 'hospital_ward'
   | 'hospital_icu'
+  | 'hospital_3f_pharmacy'
+  | 'hospital_4f_radiology'
+  | 'hospital_5f_surgery'
+  | 'hospital_6f_psych'
+  | 'hospital_7f_research'
+  | 'hospital_8f_director'
+  | 'hospital_9f_solarium'
+  | 'hospital_10f_rooftop'
+  | 'hospital_stairwell'
   | 'train_station_hall'
   | 'train_platform'
+  | 'station_2f_lounge'
+  | 'station_3f_ticketing'
+  | 'station_4f_baggage'
+  | 'station_5f_dispatch'
+  | 'station_6f_dorms'
+  | 'station_7f_clockwork'
+  | 'station_8f_security'
+  | 'station_9f_watertower'
+  | 'station_10f_bellspire'
+  | 'station_stairwell'
   | 'miranda_sanctum'
   // Building 2: 5-Floor Bio-Research Tower (1F..5F)
   | 'tower_1f_lobby'
@@ -73,7 +132,81 @@ export type RoomId =
   | 'tower_3f_archive'
   | 'tower_4f_reactor'
   | 'tower_5f_helipad'
-  | 'tower_stairwell';
+  | 'tower_stairwell'
+  // Northwest Timber Harbor, Boathouse & Flooded Quarry Mine (1F + B1)
+  | 'harbor_boardwalk'
+  | 'boathouse_shed'
+  | 'quarry_yard'
+  | 'quarry_descent'
+  | 'quarry_mine_b1'
+  // Raccoon Sub-City Drainage Sewers (B1)
+  | 'sewer_pump_room'
+  | 'sewer_sluice_tunnel'
+  // East Commercial Block, Freight Yard & Umbrella Cryo-Annex (1F)
+  | 'east_freight_yard'
+  | 'raccoon_gas_station'
+  | 'raccoon_diner'
+  | 'umbrella_bunker_annex'
+  // West Expansion: Frozen Alpine Dam, Logging Sawmill & Cable-Car Observatory
+  | 'dam_access_gorge'
+  | 'logging_sawmill_yard'
+  | 'sawmill_interior'
+  | 'ranger_post'
+  | 'hydro_dam_wall'
+  | 'dam_control_room'
+  | 'dam_turbine_b1'
+  | 'frozen_waterfall_cave'
+  | 'alpine_cable_base'
+  | 'alpine_cable_upper'
+  | 'summit_observatory'
+  | 'alpine_bunker_cache'
+  // North Expansion: Castle Causeway, Gothic Monastery, Spencer North Greenhouse & Deep Catacombs
+  | 'castle_north_causeway'
+  | 'spencer_greenhouse_north'
+  | 'herbal_apothecary_lab'
+  | 'monastery_courtyard'
+  | 'monastery_nave'
+  | 'monastery_bell_2f'
+  | 'monastery_scriptorium_2f'
+  | 'monastery_crypt_b1'
+  | 'glacial_cemetery_north'
+  | 'ice_mausoleum'
+  | 'catacomb_west_b1'
+  | 'catacomb_ossuary_b2'
+  | 'monastery_gatehouse'
+  // East Expansion: Raccoon Downtown, St. Michael Clocktower, Metro Subway, Umbrella Factory & Deep NEST
+  | 'downtown_boulevard'
+  | 'ubcs_depot'
+  | 'kendo_gunshop'
+  | 'raccoon_pharmacy_east'
+  | 'clocktower_plaza'
+  | 'clocktower_1f_foyer'
+  | 'clocktower_2f_gearroom'
+  | 'clocktower_3f_belfry'
+  | 'subway_entrance'
+  | 'subway_concourse_b1'
+  | 'subway_tunnel_east_b1'
+  | 'umbrella_factory_yard'
+  | 'umbrella_assembly_hall'
+  | 'nest_freight_lift'
+  | 'nest_west_biolab_b1'
+  | 'nest_east_core_b1'
+  | 'nest_subzero_b2'
+  // South Expansion: Frozen Marsh, Winter Carnival, Fishing Village, Cannery & Stone Lighthouse
+  | 'marsh_north_boardwalk'
+  | 'swamp_shack_safe'
+  | 'carnival_midway'
+  | 'carnival_funhouse'
+  | 'carnival_bigtop'
+  | 'frozen_marsh_causeway'
+  | 'fishing_village_pier'
+  | 'boater_tavern'
+  | 'cannery_warehouse'
+  | 'smuggler_cove_b1'
+  | 'lighthouse_cape'
+  | 'lighthouse_1f_base'
+  | 'lighthouse_2f_keepers'
+  | 'lighthouse_3f_beacon';
 
 export type KeyId =
   | 'armor_key'
@@ -91,7 +224,22 @@ export type KeyId =
   | 'station_key'
   | 'miranda_crest'
   | 'vault_keycard'
-  | 'rooftop_key';
+  | 'rooftop_key'
+  | 'harbor_key'
+  | 'sewer_valve_key'
+  | 'freight_key'
+  | 'dam_keycard'
+  | 'cable_car_token'
+  | 'catacomb_key'
+  | 'monastery_crest'
+  | 'metro_pass'
+  | 'carnival_ticket'
+  | 'lighthouse_key'
+  | 'ubcs_override'
+  | 'clocktower_gear'
+  | 'nest_level1'
+  | 'nest_omega_key'
+  | 'master_evac_cipher';
 
 export type WeaponId =
   | 'knife'
@@ -114,7 +262,48 @@ export type PuzzleId =
   | 'clock_puzzle'
   | 'radio_relay_puzzle'
   | 'crest_dial_puzzle'
-  | 'reactor_valve_puzzle';
+  | 'reactor_valve_puzzle'
+  | 'rpd_goddess_puzzle'
+  | 'hospital_centrifuge_puzzle'
+  | 'castle_portrait_puzzle'
+  | 'quarry_detonator_puzzle'
+  | 'sewer_sluice_puzzle'
+  | 'diner_jukebox_puzzle'
+  | 'station_signal_puzzle'
+  | 'villa_musicbox_puzzle'
+  | 'manor_piano_puzzle'
+  | 'b1_gene_sequencer_puzzle'
+  | 'greenhouse_herb_puzzle'
+  | 'cottage_lockbox_puzzle'
+  | 'chapel_bell_puzzle'
+  | 'castle_wine_puzzle'
+  | 'castle_reliquary_puzzle'
+  | 'rpd_evidence_puzzle'
+  | 'rpd_stars_terminal_puzzle'
+  | 'hospital_pharmacy_puzzle'
+  | 'hospital_director_safe_puzzle'
+  | 'station_clockwork_puzzle'
+  | 'villa_boudoir_puzzle'
+  | 'boathouse_compass_puzzle'
+  | 'gas_station_pump_puzzle'
+  | 'annex_cryo_puzzle'
+  | 'miranda_altar_puzzle'
+  | 'sawmill_switch_puzzle'
+  | 'dam_turbine_puzzle'
+  | 'observatory_star_puzzle'
+  | 'greenhouse_mist_puzzle'
+  | 'monastery_organ_puzzle'
+  | 'mausoleum_coffin_puzzle'
+  | 'ossuary_skull_puzzle'
+  | 'carnival_ticket_puzzle'
+  | 'funhouse_mirror_puzzle'
+  | 'cannery_conveyor_puzzle'
+  | 'lighthouse_prism_puzzle'
+  | 'kendo_safe_puzzle'
+  | 'clocktower_gear_puzzle'
+  | 'subway_breaker_puzzle'
+  | 'nest_sequencer_puzzle'
+  | 'nest_omega_cipher_puzzle';
 
 export type ItemType =
   | 'key'
@@ -141,7 +330,9 @@ export type MonsterKind =
   | 'ossuary_lord'
   | 'matriarch'
   | 'miranda'
-  | 'tyrant';
+  | 'tyrant'
+  | 'warden'
+  | 'leviathan';
 
 export interface WallRect {
   minX: number;
@@ -186,7 +377,16 @@ export interface RoomDef {
     | 'rpd'
     | 'hospital'
     | 'station'
-    | 'sanctum';
+    | 'sanctum'
+    | 'harbor'
+    | 'sewer'
+    | 'commercial'
+    | 'dam'
+    | 'monastery'
+    | 'downtown'
+    | 'nest'
+    | 'carnival'
+    | 'lighthouse';
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   floorY: number;
   ceilY: number;
@@ -329,11 +529,102 @@ export interface PropDef {
     | 'hospital_bed'
     | 'train_car'
     | 'collapsed_roof'
-    | 'street_lamp';
+    | 'street_lamp'
+    | 'sofa'
+    | 'grand_piano'
+    | 'operating_table'
+    | 'curtain_screen'
+    | 'medicine_cabinet'
+    | 'waiting_bench'
+    | 'ticket_counter'
+    | 'wardrobe'
+    | 'dining_chair'
+    | 'market_stall'
+    | 'stone_well'
+    | 'forge_anvil'
+    | 'wooden_bed'
+    | 'office_desk'
+    | 'bookshelf_tall'
+    | 'chandelier_stand'
+    | 'boat_wreck'
+    | 'mine_cart'
+    | 'sewer_valve_wheel'
+    | 'gas_pump'
+    | 'diner_booth'
+    | 'jukebox'
+    | 'wooden_barrel'
+    | 'lab_incubator'
+    | 'boiler_furnace'
+    | 'curio_cabinet'
+    | 'xray_lightbox'
+    | 'lantern_post'
+    | 'rug_runner'
+    | 'piano_stool'
+    | 'filing_cabinet'
+    | 'forklift'
+    | 'gun_rack'
+    | 'sandbag_barricade'
+    | 'dumpster'
+    | 'wheelchair'
+    | 'iv_stand'
+    | 'vending_machine'
+    | 'candlestick_stand'
+    | 'statue_bust'
+    | 'ammo_crate';
   x: number;
   z: number;
   rotY?: number;
   collider?: { halfW: number; halfD: number; height?: number };
+}
+
+export type SurvivorAppearance =
+  | 'soldier'
+  | 'priest'
+  | 'captain'
+  | 'smuggler'
+  | 'officer'
+  | 'engineer'
+  | 'nurse'
+  | 'worker'
+  | 'waitress';
+
+export interface SurvivorDef {
+  id: string;
+  name: string;
+  role: string;
+  appearance: SurvivorAppearance;
+  roomId: RoomId;
+  floor: FloorId;
+  x: number;
+  z: number;
+  rotY?: number;
+  greeting: string;
+  lines: string[];
+  rewardLabel: string;
+  reward: {
+    lei?: number;
+    ammo9mm?: number;
+    shells?: number;
+    magnum?: number;
+    sniper?: number;
+    herbs?: number;
+    sprays?: number;
+    molotovs?: number;
+    grenades?: number;
+    keyId?: KeyId;
+  };
+  postGiftLine: string;
+}
+
+export interface SurvivorActiveInfo {
+  id: string;
+  name: string;
+  role: string;
+  lines: string[];
+  rewardClaimed: boolean;
+  rewardGrantedNow: boolean;
+  rewardLabel: string;
+  postGiftLine: string;
 }
 
 export interface DoorRuntimeState {
@@ -368,21 +659,36 @@ export type KeyBindingAction =
   | 'fire'
   | 'reload'
   | 'interact'
+  | 'flashlight'
   | 'heal'
   | 'inventory'
   | 'map'
   | 'toggleView';
 
+export type CameraDistance3P = 'close' | 'standard' | 'wide';
+export type ReticleStyle = 'dynamic' | 'dot' | 'off';
+export type GoreLevel = 'high' | 'standard' | 'reduced';
+
 export interface GameSettings {
   perspective: CameraPerspective;
+  cameraDistance3p: CameraDistance3P;
   fov: number;
   quality: GraphicsQuality;
   brightness: number;
+  shadowsEnabled: boolean;
+  postProcessing: boolean;
+  goreLevel: GoreLevel;
+  cameraShake: number;
   showWeapon: boolean;
   handWobble: number;
+  reticleStyle: ReticleStyle;
   masterVolume: number;
+  sfxVolume: number;
+  ambientVolume: number;
   muted: boolean;
   sensitivity: number;
+  aimSensitivity: number;
+  invertY: boolean;
   keyBindings: Record<KeyBindingAction, string>;
 }
 
@@ -404,16 +710,38 @@ export interface SaveSlotMeta {
 export type CutsceneId =
   | 'intro_manor'
   | 'pond_village'
+  | 'castle_descent'
   | 'tall_lady_encounter'
   | 'rpd_city'
+  | 'sewer_depths'
+  | 'hospital_outbreak'
   | 'miranda_sanctum'
+  | 'alpine_dam_arrival'
+  | 'monastery_catacombs'
+  | 'carnival_lighthouse'
+  | 'downtown_nest_descent'
   | 'final_victory';
+
+export type CutsceneSceneKind =
+  | 'manor_storm'
+  | 'pond_forest'
+  | 'castle_throne'
+  | 'villa_hall'
+  | 'rpd_precinct'
+  | 'sewer_abyss'
+  | 'hospital_ward'
+  | 'miranda_ritual'
+  | 'helipad_escape';
 
 export interface CutsceneSlide {
   speaker: string;
   role: string;
   line: string;
   mood: 'crimson' | 'blizzard' | 'gold' | 'emerald' | 'obsidian';
+  scene?: CutsceneSceneKind;
+  duration?: number;
+  camera?: 'dolly_in' | 'pan_right' | 'pan_left' | 'tilt_up' | 'shake';
+  fx?: 'snow' | 'spores' | 'embers' | 'rain' | 'flash';
 }
 
 export interface CutsceneDef {
@@ -422,6 +750,15 @@ export interface CutsceneDef {
   chapter: string;
   location: string;
   slides: CutsceneSlide[];
+}
+
+export interface MapWaypoint {
+  x: number;
+  y: number;
+  z: number;
+  floor: FloorId;
+  roomId: RoomId;
+  label?: string;
 }
 
 export interface GameHudSnapshot {
@@ -451,6 +788,8 @@ export interface GameHudSnapshot {
   upgrades: Record<FirearmId, FirearmUpgrades>;
   shopStock: Record<string, number>;
   activeShop: ShopActiveInfo | null;
+  activeSurvivor: SurvivorActiveInfo | null;
+  talkedSurvivors: string[];
   reloading: boolean;
   aiming: boolean;
   currentRoomId: RoomId;
@@ -484,4 +823,8 @@ export interface GameHudSnapshot {
   muted: boolean;
   pointerLocked: boolean;
   hitConfirm: boolean;
+  flashlightOn: boolean;
+  grappleActive: boolean;
+  grappleEnemyName: string | null;
+  mapWaypoint: MapWaypoint | null;
 }

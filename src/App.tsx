@@ -11,7 +11,12 @@ import { PuzzleModal } from './components/PuzzleModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ShopModal } from './components/ShopModal';
 import { TacticalMapModal } from './components/TacticalMapModal';
-import { NoteModal, PauseOrEndModal, TitleScreen } from './components/TitleAndModals';
+import {
+  NoteModal,
+  PauseOrEndModal,
+  SurvivorDialogModal,
+  TitleScreen,
+} from './components/TitleAndModals';
 import { ManorGameEngine } from './game/engine';
 import { GameHudSnapshot } from './game/types';
 
@@ -66,6 +71,10 @@ export default function App() {
           setMapOpen(false);
           return;
         }
+        if (snap.activeSurvivor) {
+          eng.closeSurvivor();
+          return;
+        }
         if (
           !snap.activeNote &&
           !snap.activePuzzle &&
@@ -88,6 +97,7 @@ export default function App() {
           !snap.activePuzzle &&
           !snap.activeNote &&
           !snap.activeShop &&
+          !snap.activeSurvivor &&
           (snap.phase === 'playing' || snap.phase === 'paused')
         ) {
           setInventoryOpen(false);
@@ -99,6 +109,7 @@ export default function App() {
           !snap.activePuzzle &&
           !snap.activeNote &&
           !snap.activeShop &&
+          !snap.activeSurvivor &&
           (snap.phase === 'playing' || snap.phase === 'paused')
         ) {
           setMapOpen(false);
@@ -131,27 +142,10 @@ export default function App() {
         !settingsOpen &&
         !snapshot.activeCutscene &&
         !snapshot.activeShop &&
-        !snapshot.activePuzzle && (
+        !snapshot.activePuzzle &&
+        !snapshot.activeSurvivor && (
           <GameHUD
             snapshot={snapshot}
-            onOpenMap={() => {
-              setInventoryOpen(false);
-              setSettingsOpen(false);
-              setMapOpen(true);
-            }}
-            onOpenInventory={() => {
-              setMapOpen(false);
-              setSettingsOpen(false);
-              setInventoryOpen(true);
-            }}
-            onOpenSettings={() => {
-              setMapOpen(false);
-              setInventoryOpen(false);
-              setSettingsOpen(true);
-            }}
-            onToggleView={() => engineRef.current?.togglePerspective()}
-            onTogglePause={() => engineRef.current?.togglePause()}
-            onToggleMute={() => engineRef.current?.toggleMute()}
             onUseHeal={(kind) => engineRef.current?.useHealingItem(kind)}
           />
         )}
@@ -161,6 +155,7 @@ export default function App() {
           snapshot={snapshot}
           onClose={() => setMapOpen(false)}
           onEquipWeapon={(weapon) => engineRef.current?.equipWeapon(weapon)}
+          onSetWaypoint={(wp) => engineRef.current?.setMapWaypoint(wp)}
         />
       )}
 
@@ -188,6 +183,13 @@ export default function App() {
         <NoteModal
           note={snapshot.activeNote}
           onClose={() => engineRef.current?.closeNote()}
+        />
+      )}
+
+      {snapshot?.activeSurvivor && (
+        <SurvivorDialogModal
+          survivor={snapshot.activeSurvivor}
+          onClose={() => engineRef.current?.closeSurvivor()}
         />
       )}
 
